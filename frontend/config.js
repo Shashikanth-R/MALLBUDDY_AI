@@ -15,8 +15,8 @@
         // Production on Render
         backendUrl = 'https://mallbuddy-ai.onrender.com';
     } else if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        // Local development
-        backendUrl = 'http://localhost:5000';
+        // Local development - match current hostname so 127.0.0.1 and localhost both work seamlessly
+        backendUrl = `${window.location.protocol}//${hostname}:5000`;
     } else {
         // Fallback - assume same origin or update for your custom domain
         backendUrl = 'https://mallbuddy-ai.onrender.com';

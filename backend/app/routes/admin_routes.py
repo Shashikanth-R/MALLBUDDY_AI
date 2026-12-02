@@ -3,14 +3,16 @@ Admin Dashboard API Routes
 Comprehensive endpoints for admin dashboard functionality
 """
 from flask import Blueprint, request, jsonify
-from datetime import datetime, timedelta
-from sqlalchemy import func, desc
+from datetime import datetime, timedelta, date
+from sqlalchemy import func, desc, or_
 from app import db
 from app.models import (
-    User, Admin, Store, Offer, Event, Facility, 
+    User, Admin, Mall, Store, Offer, Event, Facility, 
     ChatSession, ChatMessage, Feedback, 
-    KnowledgeDoc, ChatbotSettings, AuditLog, Category
+    KnowledgeDoc, AuditLog, Category,
+    AccountRestriction
 )
+from app.services.customer_sessions import active_customer_user_ids, revoke_customer_sessions
 
 bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
@@ -18,6 +20,7 @@ bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 from functools import wraps
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 import app.services.analytics_service as service
+import app.services.chat_analytics_service as chat_analytics_service
 
 def admin_required(fn):
     """Decorator to require admin role or claim."""
@@ -255,6 +258,22 @@ def get_ai_queries_analytics():
         return jsonify({'error': str(exc)}), 500
 
 
+@bp.route('/analytics/conversations', methods=['GET'])
+@admin_required
+def get_conversation_analytics():
+    try:
+        start_date, end_date = parse_period_args()
+        mall_id = request.args.get('mall_id', default=1, type=int)
+        if mall_id < 1 or not db.session.get(Mall, mall_id):
+            return jsonify({'error': 'Invalid mall_id'}), 400
+        data = chat_analytics_service.get_conversation_analytics(start_date, end_date, mall_id=mall_id)
+        return jsonify(data), 200
+    except ValueError as val_err:
+        return jsonify({'error': str(val_err)}), 400
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
 @bp.route('/analytics/recommendations', methods=['GET'])
 @admin_required
 def get_recommendations_analytics():
@@ -286,30 +305,70 @@ def get_demand_analytics():
 # =============================================
 
 @bp.route('/users', methods=['GET'])
+@admin_required
 def get_users():
-    """Get all registered users"""
+    """Return a paginated, password-free customer account list and live counts."""
     try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 20, type=int)
-        search = request.args.get('search', '')
-        
-        query = User.query
-        
+        page = max(1, request.args.get('page', 1, type=int))
+        per_page = min(100, max(1, request.args.get('per_page', 20, type=int)))
+        search = request.args.get('search', '').strip()
+        status_filter = request.args.get('status', 'all').strip().lower()
+
+        query = db.session.query(User, AccountRestriction).outerjoin(
+            AccountRestriction,
+            AccountRestriction.user_id == User.id,
+        )
         if search:
             query = query.filter(
                 (User.name.ilike(f'%{search}%')) | 
                 (User.email.ilike(f'%{search}%'))
             )
-        
+
+        if status_filter == 'active':
+            query = query.filter(User.is_active.is_(True))
+        elif status_filter == 'blocked':
+            query = query.filter(
+                User.is_active.is_(False),
+                or_(AccountRestriction.id.is_(None), AccountRestriction.status != 'suspended'),
+            )
+        elif status_filter == 'suspended':
+            query = query.filter(
+                User.is_active.is_(False),
+                AccountRestriction.status == 'suspended',
+            )
+        elif status_filter != 'all':
+            return jsonify({'error': 'status must be all, active, blocked, or suspended'}), 400
+
         users = query.order_by(desc(User.created_at)).paginate(
             page=page, per_page=per_page, error_out=False
         )
-        
+        logged_in_user_ids = active_customer_user_ids()
         return jsonify({
-            'users': [u.to_dict() for u in users.items],
+            'users': [
+                {
+                    'id': user.id,
+                    'name': user.name,
+                    'email': user.email,
+                    'created_at': user.created_at.isoformat() if user.created_at else None,
+                    'last_login': user.last_login.isoformat() if user.last_login else None,
+                    'is_active': bool(user.is_active),
+                    'account_status': (
+                        'active' if user.is_active
+                        else restriction.status if restriction else 'blocked'
+                    ),
+                    'is_logged_in': user.id in logged_in_user_ids,
+                }
+                for user, restriction in users.items
+            ],
             'total': users.total,
             'pages': users.pages,
-            'current_page': page
+            'current_page': page,
+            'stats': {
+                'total_users': User.query.count(),
+                'currently_logged_in': len(logged_in_user_ids),
+                'active_accounts': User.query.filter(User.is_active.is_(True)).count(),
+                'blocked_accounts': User.query.filter(User.is_active.is_(False)).count(),
+            },
         }), 200
         
     except Exception as e:
@@ -317,20 +376,86 @@ def get_users():
 
 
 @bp.route('/users/<int:user_id>', methods=['PUT'])
+@admin_required
 def update_user(user_id):
-    """Update user status"""
+    """Block, suspend, or unblock a customer account with an audited reason."""
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')
+    reason = data.get('reason')
+    if action not in ('block', 'suspend', 'unblock'):
+        return jsonify({'error': 'action must be block, suspend, or unblock'}), 400
+    if not isinstance(reason, str) or not 5 <= len(reason.strip()) <= 500:
+        return jsonify({'error': 'A reason between 5 and 500 characters is required'}), 400
+
     try:
         user = User.query.get_or_404(user_id)
-        data = request.get_json()
-        
-        if 'is_active' in data:
-            user.is_active = data['is_active']
-        
+        target_status = {
+            'block': 'blocked',
+            'suspend': 'suspended',
+            'unblock': 'active',
+        }[action]
+        restriction = AccountRestriction.query.filter_by(user_id=user.id).first()
+        previous_status = (
+            'active' if user.is_active
+            else restriction.status if restriction else 'blocked'
+        )
+        now = datetime.utcnow()
+
+        if action == 'unblock':
+            if user.is_active:
+                return jsonify({'error': 'This account is already active'}), 409
+            user.is_active = True
+            if restriction:
+                restriction.status = 'active'
+                restriction.reason = reason.strip()
+                restriction.admin_id = int(get_jwt_identity())
+                restriction.updated_at = now
+        else:
+            if previous_status == target_status:
+                return jsonify({'error': f'This account is already {target_status}'}), 409
+            user.is_active = False
+            if restriction is None:
+                restriction = AccountRestriction(
+                    user_id=user.id,
+                    status=target_status,
+                    reason=reason.strip(),
+                    admin_id=int(get_jwt_identity()),
+                    created_at=now,
+                    updated_at=now,
+                )
+                db.session.add(restriction)
+            else:
+                restriction.status = target_status
+                restriction.reason = reason.strip()
+                restriction.admin_id = int(get_jwt_identity())
+                restriction.updated_at = now
+
+            revoke_customer_sessions(user.id)
+
+        db.session.add(AuditLog(
+            admin_id=int(get_jwt_identity()),
+            action=action,
+            entity_type='customer_account',
+            entity_id=user.id,
+            details={
+                'email': user.email,
+                'previous_status': previous_status,
+                'new_status': 'active' if action == 'unblock' else target_status,
+                'reason': reason.strip(),
+            },
+        ))
         db.session.commit()
-        
+
+        current_status = 'active' if action == 'unblock' else target_status
         return jsonify({
-            'message': 'User updated successfully',
-            'user': user.to_dict()
+            'message': f'Customer account {action} successful',
+            'user': {
+                'id': user.id,
+                'name': user.name,
+                'email': user.email,
+                'is_active': bool(user.is_active),
+                'account_status': current_status,
+            },
         }), 200
         
     except Exception as e:
@@ -343,6 +468,7 @@ def update_user(user_id):
 # =============================================
 
 @bp.route('/chats', methods=['GET'])
+@admin_required
 def get_chat_sessions():
     """Get all chat sessions with messages"""
     try:
@@ -379,6 +505,7 @@ def get_chat_sessions():
 
 
 @bp.route('/chats/<int:session_id>', methods=['GET'])
+@admin_required
 def get_chat_detail(session_id):
     """Get detailed chat session with all messages"""
     try:
@@ -395,27 +522,19 @@ def get_chat_detail(session_id):
 
 
 @bp.route('/chats/popular-questions', methods=['GET'])
+@admin_required
 def get_popular_questions():
     """Get most frequently asked questions"""
     try:
-        # Get user messages and group by similarity
-        questions = ChatMessage.query.filter_by(role='user').order_by(
-            desc(ChatMessage.timestamp)
-        ).limit(100).all()
-        
-        # Simple word frequency analysis
-        word_freq = {}
-        for msg in questions:
-            words = msg.message.lower().split()
-            for word in words:
-                if len(word) > 3:
-                    word_freq[word] = word_freq.get(word, 0) + 1
-        
-        top_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)[:20]
+        start_date, end_date = parse_period_args()
+        analytics = chat_analytics_service.get_conversation_analytics(start_date, end_date)
         
         return jsonify({
-            'popular_keywords': [{'word': w[0], 'count': w[1]} for w in top_words],
-            'total_questions': len(questions)
+            'popular_keywords': [
+                {'word': entry['term'], 'count': entry['count']}
+                for entry in analytics['top_terms']
+            ],
+            'total_questions': analytics['summary']['user_queries']
         }), 200
         
     except Exception as e:
@@ -427,6 +546,7 @@ def get_popular_questions():
 # =============================================
 
 @bp.route('/feedback', methods=['GET'])
+@admin_required
 def get_feedback():
     """Get all user feedback"""
     try:
@@ -454,52 +574,31 @@ def get_feedback():
         return jsonify({'error': str(e)}), 500
 
 
-@bp.route('/feedback', methods=['POST'])
-def create_feedback():
-    """Create new feedback (from user app)"""
-    try:
-        data = request.get_json()
-        
-        feedback = Feedback(
-            user_id=data.get('user_id'),
-            session_id=data.get('session_id'),
-            type=data.get('type', 'general'),
-            message=data['message'],
-            status='open'
-        )
-        
-        db.session.add(feedback)
-        db.session.commit()
-        
-        return jsonify({
-            'message': 'Feedback submitted successfully',
-            'feedback': feedback.to_dict()
-        }), 201
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-
-
 @bp.route('/feedback/<int:feedback_id>', methods=['PUT'])
+@admin_required
 def update_feedback(feedback_id):
     """Update feedback status"""
     try:
         feedback = Feedback.query.get_or_404(feedback_id)
-        data = request.get_json()
-        
-        if 'status' in data:
-            feedback.status = data['status']
-            if data['status'] == 'resolved':
-                feedback.resolved_at = datetime.utcnow()
-        
+        data = request.get_json(silent=True) or {}
+
+        if 'status' not in data or data['status'] not in ('open', 'resolved'):
+            return jsonify({'error': "status must be 'open' or 'resolved'"}), 400
+
+        feedback.status = data['status']
+        if data['status'] == 'resolved':
+            feedback.resolved_at = datetime.utcnow()
+        else:
+            feedback.resolved_at = None
+
         db.session.commit()
-        
+        log_admin_action(int(get_jwt_identity()), 'update', 'feedback', feedback.id, {'status': feedback.status})
+
         return jsonify({
             'message': 'Feedback updated successfully',
             'feedback': feedback.to_dict()
         }), 200
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -510,6 +609,7 @@ def update_feedback(feedback_id):
 # =============================================
 
 @bp.route('/facilities', methods=['GET'])
+@admin_required
 def get_facilities():
     """Get all facilities"""
     try:
@@ -533,45 +633,64 @@ def get_facilities():
 
 
 @bp.route('/facilities', methods=['POST'])
+@admin_required
 def create_facility():
     """Create new facility"""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+    for field in ('name', 'type'):
+        if not data.get(field) or not str(data.get(field)).strip():
+            return jsonify({'error': f'{field} is required'}), 400
+    mall_id = data.get('mall_id', 1)
+    if not Mall.query.get(mall_id):
+        return jsonify({'error': 'Mall not found'}), 404
+
     try:
-        data = request.get_json()
-        
         facility = Facility(
-            mall_id=data.get('mall_id', 1),
-            name=data['name'],
-            type=data['type'],
-            floor=data.get('floor'),
-            unit=data.get('unit'),
+            mall_id=mall_id,
+            name=str(data['name']).strip(),
+            type=str(data['type']).strip(),
+            floor=str(data['floor']).strip() if data.get('floor') is not None else None,
+            unit=str(data['unit']).strip() if data.get('unit') is not None else None,
             description=data.get('description'),
-            is_active=data.get('is_active', True)
+            is_active=bool(data.get('is_active', True))
         )
-        
+
         db.session.add(facility)
         db.session.commit()
-        
+        log_admin_action(int(get_jwt_identity()), 'create', 'facility', facility.id, {'name': facility.name})
+
         return jsonify({
             'message': 'Facility created successfully',
             'facility': facility.to_dict()
         }), 201
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/facilities/<int:facility_id>', methods=['PUT'])
+@admin_required
 def update_facility(facility_id):
     """Update facility"""
+    facility = Facility.query.get_or_404(facility_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     try:
-        facility = Facility.query.get_or_404(facility_id)
-        data = request.get_json()
-        
         if 'name' in data:
-            facility.name = data['name']
+            name = str(data['name']).strip()
+            if not name:
+                return jsonify({'error': 'name cannot be empty'}), 400
+            facility.name = name
         if 'type' in data:
-            facility.type = data['type']
+            ftype = str(data['type']).strip()
+            if not ftype:
+                return jsonify({'error': 'type cannot be empty'}), 400
+            facility.type = ftype
         if 'floor' in data:
             facility.floor = data['floor']
         if 'unit' in data:
@@ -579,30 +698,34 @@ def update_facility(facility_id):
         if 'description' in data:
             facility.description = data['description']
         if 'is_active' in data:
-            facility.is_active = data['is_active']
-        
+            facility.is_active = bool(data['is_active'])
+
         db.session.commit()
-        
+        log_admin_action(int(get_jwt_identity()), 'update', 'facility', facility.id, data)
+
         return jsonify({
             'message': 'Facility updated successfully',
             'facility': facility.to_dict()
         }), 200
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/facilities/<int:facility_id>', methods=['DELETE'])
+@admin_required
 def delete_facility(facility_id):
     """Delete facility"""
+    facility = Facility.query.get_or_404(facility_id)
     try:
-        facility = Facility.query.get_or_404(facility_id)
+        name = facility.name
         db.session.delete(facility)
         db.session.commit()
-        
+        log_admin_action(int(get_jwt_identity()), 'delete', 'facility', facility_id, {'name': name})
+
         return jsonify({'message': 'Facility deleted successfully'}), 200
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -613,6 +736,7 @@ def delete_facility(facility_id):
 # =============================================
 
 @bp.route('/audit-logs', methods=['GET'])
+@admin_required
 def get_audit_logs():
     """Get admin audit logs"""
     try:
@@ -657,80 +781,6 @@ def log_admin_action(admin_id, action, entity_type, entity_id=None, details=None
 
 
 # =============================================
-# CHATBOT SETTINGS
-# =============================================
-
-@bp.route('/settings', methods=['GET'])
-def get_settings():
-    """Get all chatbot settings"""
-    try:
-        settings = ChatbotSettings.query.all()
-        
-        return jsonify({
-            'settings': [s.to_dict() for s in settings]
-        }), 200
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@bp.route('/settings/<key>', methods=['PUT'])
-def update_setting(key):
-    """Update a chatbot setting"""
-    try:
-        setting = ChatbotSettings.query.filter_by(key=key).first()
-        data = request.get_json()
-        
-        if not setting:
-            # Create new setting
-            setting = ChatbotSettings(
-                key=key,
-                value=data['value'],
-                description=data.get('description', '')
-            )
-            db.session.add(setting)
-        else:
-            setting.value = data['value']
-            if 'description' in data:
-                setting.description = data['description']
-        
-        db.session.commit()
-        
-        return jsonify({
-            'message': 'Setting updated successfully',
-            'setting': setting.to_dict()
-        }), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-
-
-@bp.route('/settings/bulk', methods=['POST'])
-def update_settings_bulk():
-    """Update multiple settings at once"""
-    try:
-        data = request.get_json()
-        settings_data = data.get('settings', {})
-        
-        for key, value in settings_data.items():
-            setting = ChatbotSettings.query.filter_by(key=key).first()
-            if setting:
-                setting.value = value
-            else:
-                setting = ChatbotSettings(key=key, value=value)
-                db.session.add(setting)
-        
-        db.session.commit()
-        
-        return jsonify({
-            'message': 'Settings updated successfully'
-        }), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
-# =============================================
 # STORES MANAGEMENT
 # =============================================
 
@@ -748,93 +798,118 @@ def get_all_stores():
 
 
 @bp.route('/stores', methods=['POST'])
+@admin_required
 def create_store():
     """Create a new store"""
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     # Validate required fields
     required_fields = ['name', 'mall_id', 'category_id', 'floor', 'unit']
     for field in required_fields:
-        if field not in data:
+        val = data.get(field)
+        if val is None or (isinstance(val, str) and not val.strip()):
             return jsonify({'error': f'{field} is required'}), 400
-    
+
+    if not Mall.query.get(data['mall_id']):
+        return jsonify({'error': 'Mall not found'}), 404
+    if not Category.query.get(data['category_id']):
+        return jsonify({'error': 'Category not found'}), 404
+
+    status = str(data.get('status', 'open')).strip()
+    if status not in ('open', 'closed', 'temporarily_closed'):
+        return jsonify({'error': 'Invalid status'}), 400
+
     try:
         store = Store(
-            name=data['name'],
-            mall_id=data['mall_id'],
-            category_id=data['category_id'],
-            floor=data['floor'],
-            unit=data['unit'],
+            name=str(data['name']).strip(),
+            mall_id=int(data['mall_id']),
+            category_id=int(data['category_id']),
+            floor=str(data['floor']).strip(),
+            unit=str(data['unit']).strip(),
             description=data.get('description'),
-            # contact=data.get('contact'), # Field might not exist in model yet
-            status=data.get('status', 'open')
+            status=status
         )
-        
+
         db.session.add(store)
         db.session.commit()
-        
+
         # Log action
-        log_admin_action(1, 'create', 'store', store.id, {'name': store.name})
-        
+        log_admin_action(int(get_jwt_identity()), 'create', 'store', store.id, {'name': store.name})
+
         return jsonify({
             'message': 'Store created successfully',
             'store': store.to_dict()
         }), 201
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/stores/<int:store_id>', methods=['PUT'])
+@admin_required
 def update_store(store_id):
     """Update a store"""
     store = Store.query.get_or_404(store_id)
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     try:
         if 'name' in data:
-            store.name = data['name']
+            name = str(data['name']).strip()
+            if not name:
+                return jsonify({'error': 'name cannot be empty'}), 400
+            store.name = name
         if 'category_id' in data:
-            store.category_id = data['category_id']
+            if not Category.query.get(data['category_id']):
+                return jsonify({'error': 'Category not found'}), 404
+            store.category_id = int(data['category_id'])
         if 'floor' in data:
-            store.floor = data['floor']
+            store.floor = str(data['floor']).strip()
         if 'unit' in data:
-            store.unit = data['unit']
+            store.unit = str(data['unit']).strip()
         if 'description' in data:
             store.description = data['description']
         if 'status' in data:
-            store.status = data['status']
-        
+            status = str(data['status']).strip()
+            if status not in ('open', 'closed', 'temporarily_closed'):
+                return jsonify({'error': 'Invalid status'}), 400
+            store.status = status
+
         db.session.commit()
-        
+
         # Log action
-        log_admin_action(1, 'update', 'store', store.id, data)
-        
+        log_admin_action(int(get_jwt_identity()), 'update', 'store', store.id, data)
+
         return jsonify({
             'message': 'Store updated successfully',
             'store': store.to_dict()
         }), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/stores/<int:store_id>', methods=['DELETE'])
+@admin_required
 def delete_store(store_id):
     """Delete a store"""
     store = Store.query.get_or_404(store_id)
-    
+
     try:
+        name = store.name
         db.session.delete(store)
         db.session.commit()
-        
+
         # Log action
-        log_admin_action(1, 'delete', 'store', store_id, {'name': store.name})
-        
+        log_admin_action(int(get_jwt_identity()), 'delete', 'store', store_id, {'name': name})
+
         return jsonify({'message': 'Store deleted successfully'}), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -845,6 +920,7 @@ def delete_store(store_id):
 # =============================================
 
 @bp.route('/offers', methods=['GET'])
+@admin_required
 def get_all_offers():
     """Get all offers for admin"""
     try:
@@ -858,88 +934,120 @@ def get_all_offers():
 
 
 @bp.route('/offers', methods=['POST'])
+@admin_required
 def create_offer():
     """Create a new offer"""
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     required_fields = ['store_id', 'title', 'description', 'start_date', 'end_date']
     for field in required_fields:
-        if field not in data:
+        val = data.get(field)
+        if val is None or (isinstance(val, str) and not val.strip()):
             return jsonify({'error': f'{field} is required'}), 400
-    
+
+    if not Store.query.get(data['store_id']):
+        return jsonify({'error': 'Store not found'}), 404
+
+    try:
+        start_d = date.fromisoformat(str(data['start_date']))
+        end_d = date.fromisoformat(str(data['end_date']))
+    except ValueError:
+        return jsonify({'error': 'Invalid date format; use YYYY-MM-DD'}), 400
+    if end_d < start_d:
+        return jsonify({'error': 'end_date must be on or after start_date'}), 400
+
     try:
         offer = Offer(
-            store_id=data['store_id'],
-            title=data['title'],
-            description=data['description'],
-            start_date=datetime.fromisoformat(data['start_date']),
-            end_date=datetime.fromisoformat(data['end_date']),
-            is_featured=data.get('is_featured', False),
-            is_active=data.get('is_active', True)
+            store_id=int(data['store_id']),
+            title=str(data['title']).strip(),
+            description=str(data['description']).strip(),
+            start_date=start_d,
+            end_date=end_d,
+            is_featured=bool(data.get('is_featured', False)),
+            is_active=bool(data.get('is_active', True))
         )
-        
+
         db.session.add(offer)
         db.session.commit()
-        
-        log_admin_action(1, 'create', 'offer', offer.id, {'title': offer.title})
-        
+
+        log_admin_action(int(get_jwt_identity()), 'create', 'offer', offer.id, {'title': offer.title})
+
         return jsonify({
             'message': 'Offer created successfully',
             'offer': offer.to_dict()
         }), 201
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/offers/<int:offer_id>', methods=['PUT'])
+@admin_required
 def update_offer(offer_id):
     """Update an offer"""
     offer = Offer.query.get_or_404(offer_id)
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     try:
+        if 'store_id' in data:
+            if not Store.query.get(data['store_id']):
+                return jsonify({'error': 'Store not found'}), 404
+            offer.store_id = int(data['store_id'])
         if 'title' in data:
-            offer.title = data['title']
+            offer.title = str(data['title']).strip()
         if 'description' in data:
-            offer.description = data['description']
+            offer.description = str(data['description']).strip()
         if 'start_date' in data:
-            offer.start_date = datetime.fromisoformat(data['start_date'])
+            try:
+                offer.start_date = date.fromisoformat(str(data['start_date']))
+            except ValueError:
+                return jsonify({'error': 'Invalid start_date; use YYYY-MM-DD'}), 400
         if 'end_date' in data:
-            offer.end_date = datetime.fromisoformat(data['end_date'])
+            try:
+                offer.end_date = date.fromisoformat(str(data['end_date']))
+            except ValueError:
+                return jsonify({'error': 'Invalid end_date; use YYYY-MM-DD'}), 400
+        if offer.end_date < offer.start_date:
+            return jsonify({'error': 'end_date must be on or after start_date'}), 400
         if 'is_featured' in data:
-            offer.is_featured = data['is_featured']
+            offer.is_featured = bool(data['is_featured'])
         if 'is_active' in data:
-            offer.is_active = data['is_active']
-        
+            offer.is_active = bool(data['is_active'])
+
         db.session.commit()
-        
-        log_admin_action(1, 'update', 'offer', offer.id, data)
-        
+
+        log_admin_action(int(get_jwt_identity()), 'update', 'offer', offer.id, data)
+
         return jsonify({
             'message': 'Offer updated successfully',
             'offer': offer.to_dict()
         }), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/offers/<int:offer_id>', methods=['DELETE'])
+@admin_required
 def delete_offer(offer_id):
     """Delete an offer"""
     offer = Offer.query.get_or_404(offer_id)
-    
+
     try:
+        title = offer.title
         db.session.delete(offer)
         db.session.commit()
-        
-        log_admin_action(1, 'delete', 'offer', offer_id, {'title': offer.title})
-        
+
+        log_admin_action(int(get_jwt_identity()), 'delete', 'offer', offer_id, {'title': title})
+
         return jsonify({'message': 'Offer deleted successfully'}), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -950,6 +1058,7 @@ def delete_offer(offer_id):
 # =============================================
 
 @bp.route('/events', methods=['GET'])
+@admin_required
 def get_all_events():
     """Get all events for admin"""
     try:
@@ -963,82 +1072,105 @@ def get_all_events():
 
 
 @bp.route('/events', methods=['POST'])
+@admin_required
 def create_event():
     """Create a new event"""
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     required_fields = ['mall_id', 'name', 'description', 'event_date', 'location']
     for field in required_fields:
-        if field not in data:
+        val = data.get(field)
+        if val is None or (isinstance(val, str) and not val.strip()):
             return jsonify({'error': f'{field} is required'}), 400
-    
+
+    if not Mall.query.get(data['mall_id']):
+        return jsonify({'error': 'Mall not found'}), 404
+
+    try:
+        parsed_date = datetime.fromisoformat(str(data['event_date']))
+    except ValueError:
+        return jsonify({'error': 'Invalid event_date format; use ISO datetime'}), 400
+
     try:
         event = Event(
-            mall_id=data['mall_id'],
-            name=data['name'],
-            description=data['description'],
-            event_date=datetime.fromisoformat(data['event_date']),
-            location=data['location']
+            mall_id=int(data['mall_id']),
+            name=str(data['name']).strip(),
+            description=str(data['description']).strip(),
+            event_date=parsed_date,
+            location=str(data['location']).strip(),
+            is_active=bool(data.get('is_active', True)),
         )
-        
+
         db.session.add(event)
         db.session.commit()
-        
-        log_admin_action(1, 'create', 'event', event.id, {'name': event.name})
-        
+
+        log_admin_action(int(get_jwt_identity()), 'create', 'event', event.id, {'name': event.name})
+
         return jsonify({
             'message': 'Event created successfully',
             'event': event.to_dict()
         }), 201
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/events/<int:event_id>', methods=['PUT'])
+@admin_required
 def update_event(event_id):
     """Update an event"""
     event = Event.query.get_or_404(event_id)
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'A JSON object is required'}), 400
+
     try:
         if 'name' in data:
-            event.name = data['name']
+            event.name = str(data['name']).strip()
         if 'description' in data:
-            event.description = data['description']
+            event.description = str(data['description']).strip()
         if 'event_date' in data:
-            event.event_date = datetime.fromisoformat(data['event_date'])
+            try:
+                event.event_date = datetime.fromisoformat(str(data['event_date']))
+            except ValueError:
+                return jsonify({'error': 'Invalid event_date format; use ISO datetime'}), 400
         if 'location' in data:
-            event.location = data['location']
-        
+            event.location = str(data['location']).strip()
+        if 'is_active' in data:
+            event.is_active = bool(data['is_active'])
+
         db.session.commit()
-        
-        log_admin_action(1, 'update', 'event', event.id, data)
-        
+
+        log_admin_action(int(get_jwt_identity()), 'update', 'event', event.id, data)
+
         return jsonify({
             'message': 'Event updated successfully',
             'event': event.to_dict()
         }), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 
 @bp.route('/events/<int:event_id>', methods=['DELETE'])
+@admin_required
 def delete_event(event_id):
     """Delete an event"""
     event = Event.query.get_or_404(event_id)
-    
+
     try:
+        name = event.name
         db.session.delete(event)
         db.session.commit()
-        
-        log_admin_action(1, 'delete', 'event', event_id, {'name': event.name})
-        
+
+        log_admin_action(int(get_jwt_identity()), 'delete', 'event', event_id, {'name': name})
+
         return jsonify({'message': 'Event deleted successfully'}), 200
-    
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -1092,7 +1224,7 @@ def admin_ai_chat():
 @bp.route('/analytics/insights', methods=['GET'])
 @admin_required
 def get_insights_analytics():
-    """Get AI business insights"""
+    """Get AI business insights (stored or dynamically derived from real analytics)."""
     try:
         from app.models.analytics import AIBusinessInsight
         start_date, end_date = parse_period_args()
@@ -1100,7 +1232,7 @@ def get_insights_analytics():
             AIBusinessInsight.created_at >= start_date,
             AIBusinessInsight.created_at <= end_date
         ).order_by(desc(AIBusinessInsight.created_at)).all()
-        
+
         result = []
         for i in insights:
             result.append({
@@ -1113,7 +1245,11 @@ def get_insights_analytics():
                 'evidence': i.evidence,
                 'created_at': i.created_at.isoformat() if i.created_at else None
             })
+        if not result:
+            result = service.get_dynamic_insights(start_date, end_date)
         return jsonify({'insights': result}), 200
+    except ValueError as val_err:
+        return jsonify({'error': str(val_err)}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -1121,22 +1257,24 @@ def get_insights_analytics():
 @bp.route('/analytics/segments', methods=['GET'])
 @admin_required
 def get_segments_analytics():
-    """Get customer segmentation data"""
+    """Get customer segmentation data (stored or derived from real session/event activity)."""
     try:
         from app.models.analytics import CustomerSegment
-        
+
         segments = db.session.query(
             CustomerSegment.segment_name,
             func.count(CustomerSegment.id).label('count')
         ).group_by(CustomerSegment.segment_name).all()
-        
+
         result = []
         for s in segments:
             result.append({
                 'segment_name': s.segment_name or 'Uncategorized',
                 'count': s.count
             })
-            
+        if not result:
+            result = service.get_dynamic_segments()
+
         return jsonify({'segments': result}), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500

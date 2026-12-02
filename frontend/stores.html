@@ -8,6 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Store Directory - MallBuddy</title>
+    <link rel="icon" type="image/png" href="logo.png?v=2">
     <link rel="stylesheet" href="styles.css">
         <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -240,6 +241,8 @@
             z-index: 1000;
             justify-content: center;
             align-items: center;
+            overflow-y: auto;
+            padding: 1rem;
         }
 
         .modal-overlay.active {
@@ -252,6 +255,8 @@
             padding: 2rem;
             max-width: 450px;
             width: 90%;
+            max-height: calc(100vh - 2rem);
+            overflow-y: auto;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             animation: modalSlideIn 0.3s ease;
         }
@@ -389,6 +394,20 @@
             transform: none;
         }
     </style>
+        <!-- Store Details Modal -->
+    <div class="modal-overlay" id="storeDetailsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="storeDetailsTitle">Store Details</h2>
+                <button class="modal-close" onclick="closeStoreDetailsModal()">✕</button>
+            </div>
+            <div id="storeDetailsBody" class="store-info" style="margin-bottom: 1.5rem;"></div>
+            <button class="btn-get-directions" id="storeDetailsNavBtn" type="button">
+                🧭 Get Directions
+            </button>
+        </div>
+    </div>
+
     <script src="config.js"></script>
     <script src="auth-guard.js"></script>
 </head>
@@ -399,7 +418,7 @@
         <div class="header-container">
             <div class="logo" onclick="window.location.href='index.html'" style="cursor: pointer;">
                 <div class="logo-icon">
-                    <img src="logo.png" alt="MallBuddy Logo" style="width: 40px; height: 40px; border-radius: 4px; object-fit: cover;">
+                    <img src="logo.png?v=2" alt="MallBuddy logo">
                 </div>
                 <span class="logo-text">MallBuddy</span>
             </div>
@@ -477,22 +496,22 @@
 
             <label class="starting-points-label">Where are you currently?</label>
             <div class="starting-points" id="startingPoints">
-                <label class="starting-point-option" onclick="selectStartingPoint('main_entrance')">
+                <label class="starting-point-option" onclick="selectStartingPoint(event, 'main_entrance')">
                     <input type="radio" name="startPoint" value="main_entrance">
                     <span class="starting-point-icon">🚪</span>
                     <span class="starting-point-text">Main Entrance</span>
                 </label>
-                <label class="starting-point-option" onclick="selectStartingPoint('parking')">
+                <label class="starting-point-option" onclick="selectStartingPoint(event, 'parking')">
                     <input type="radio" name="startPoint" value="parking">
                     <span class="starting-point-icon">🅿️</span>
                     <span class="starting-point-text">Parking Area (B1)</span>
                 </label>
-                <label class="starting-point-option" onclick="selectStartingPoint('food_court')">
+                <label class="starting-point-option" onclick="selectStartingPoint(event, 'food_court')">
                     <input type="radio" name="startPoint" value="food_court">
                     <span class="starting-point-icon">🍔</span>
                     <span class="starting-point-text">Food Court (Floor 3)</span>
                 </label>
-                <label class="starting-point-option" onclick="selectStartingPoint('escalator_f1')">
+                <label class="starting-point-option" onclick="selectStartingPoint(event, 'escalator_f1')">
                     <input type="radio" name="startPoint" value="escalator_f1">
                     <span class="starting-point-icon">↗️</span>
                     <span class="starting-point-text">Escalator - Floor 1</span>
@@ -501,6 +520,20 @@
 
             <button class="btn-get-directions" id="btnGetDirections" onclick="goToNavigation()" disabled>
                 🗺️ Show Route on Map
+            </button>
+        </div>
+    </div>
+
+        <!-- Store Details Modal -->
+    <div class="modal-overlay" id="storeDetailsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="storeDetailsTitle">Store Details</h2>
+                <button class="modal-close" onclick="closeStoreDetailsModal()">✕</button>
+            </div>
+            <div id="storeDetailsBody" class="store-info" style="margin-bottom: 1.5rem;"></div>
+            <button class="btn-get-directions" id="storeDetailsNavBtn" type="button">
+                🧭 Get Directions
             </button>
         </div>
     </div>
@@ -569,6 +602,17 @@
             }
         }
 
+        // Escape HTML to prevent XSS and broken attributes
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            })[ch]);
+        }
+
         // Display stores
         function displayStores(stores) {
             const grid = document.getElementById('storesGrid');
@@ -584,37 +628,57 @@
             }
 
             grid.innerHTML = stores.map(store => `
-                <div class="store-card" onclick="viewStoreDetails(${store.id})">
+                <div class="store-card" data-store-id="${store.id}">
                     <div class="store-header">
                         <div>
-                            <div class="store-name">${store.name}</div>
-                            <span class="status-badge status-${store.status}">${store.status.toUpperCase()}</span>
+                            <div class="store-name">${escapeHtml(store.name)}</div>
+                            <span class="status-badge status-${escapeHtml(store.status)}">${escapeHtml(String(store.status || 'open').toUpperCase())}</span>
                         </div>
-                        <span class="store-category">${store.category_name || 'General'}</span>
+                        <span class="store-category">${escapeHtml(store.category_name || 'General')}</span>
                     </div>
                     <div class="store-info">
                         <div class="store-info-item">
                             <span class="info-icon">📍</span>
-                            <span>Floor ${store.floor}, Unit ${store.unit}</span>
+                            <span>Floor ${escapeHtml(store.floor)}, Unit ${escapeHtml(store.unit)}</span>
                         </div>
                         ${store.description ? `
                             <div class="store-info-item">
                                 <span class="info-icon">ℹ️</span>
-                                <span>${store.description}</span>
+                                <span>${escapeHtml(store.description)}</span>
                             </div>
                         ` : ''}
                     </div>
                     <div class="store-actions">
-                        <button class="action-button btn-navigate" onclick="event.stopPropagation(); navigateToStore('${store.name}')">
+                        <button type="button" class="action-button btn-navigate" data-action="navigate" data-store-id="${store.id}">
                             🧭 Navigate
                         </button>
-                        <button class="action-button btn-details" onclick="event.stopPropagation(); viewStoreDetails(${store.id})">
+                        <button type="button" class="action-button btn-details" data-action="details" data-store-id="${store.id}">
                             📋 Details
                         </button>
                     </div>
                 </div>
             `).join('');
         }
+
+        document.getElementById('storesGrid').addEventListener('click', function (e) {
+            const navBtn = e.target.closest('[data-action="navigate"]');
+            if (navBtn) {
+                e.stopPropagation();
+                const store = allStores.find(s => s.id === Number(navBtn.dataset.storeId));
+                if (store) navigateToStore(store.name);
+                return;
+            }
+            const detBtn = e.target.closest('[data-action="details"]');
+            if (detBtn) {
+                e.stopPropagation();
+                viewStoreDetails(Number(detBtn.dataset.storeId));
+                return;
+            }
+            const card = e.target.closest('.store-card');
+            if (card && card.dataset.storeId) {
+                viewStoreDetails(Number(card.dataset.storeId));
+            }
+        });
 
         // Filter stores
         function filterStores() {
@@ -669,17 +733,18 @@
             document.getElementById('navModal').classList.remove('active');
         }
 
-        function selectStartingPoint(pointId) {
+        function selectStartingPoint(clickEvent, pointId) {
             selectedStartPoint = pointId;
 
             // Update visual selection
             document.querySelectorAll('.starting-point-option').forEach(opt => {
                 opt.classList.remove('selected');
             });
-            event.currentTarget.classList.add('selected');
+            const option = clickEvent.currentTarget;
+            option.classList.add('selected');
 
             // Check the radio
-            const radio = event.currentTarget.querySelector('input[type="radio"]');
+            const radio = option.querySelector('input[type="radio"]');
             if (radio) radio.checked = true;
 
             // Enable button
@@ -701,14 +766,46 @@
             }
         });
 
-        // View store details
-        function viewStoreDetails(storeId) {
+        // View store details (fetches live store record from API)
+        async function viewStoreDetails(storeId) {
             MallBuddyAnalytics.track('store_view', { store_id: storeId });
-            const store = allStores.find(s => s.id === storeId);
-            if (store) {
-                alert(`Store Details:\n\nName: ${store.name}\nFloor: ${store.floor}\nUnit: ${store.unit}\nCategory: ${store.category_name}\nStatus: ${store.status}`);
+            let store = allStores.find(s => s.id === storeId);
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/stores/${storeId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.store) store = data.store;
+                }
+            } catch (err) {
+                console.warn('Using cached store details:', err);
             }
+            if (!store) return;
+
+            document.getElementById('storeDetailsTitle').textContent = store.name;
+            const body = document.getElementById('storeDetailsBody');
+            body.innerHTML = `
+                <div class="destination-info" style="margin-bottom: 1rem;">
+                    <div class="destination-label">${escapeHtml(store.category_name || 'General')}</div>
+                    <div class="destination-name">Floor ${escapeHtml(store.floor)}, Unit ${escapeHtml(store.unit)}</div>
+                </div>
+                <div class="store-info-item"><strong>Status:</strong> <span>${escapeHtml(String(store.status || 'open').toUpperCase())}</span></div>
+                <div class="store-info-item"><strong>Description:</strong> <span>${escapeHtml(store.description || 'Explore this store at Elements Mall.')}</span></div>
+            `;
+            const navBtn = document.getElementById('storeDetailsNavBtn');
+            navBtn.onclick = () => {
+                closeStoreDetailsModal();
+                navigateToStore(store.name);
+            };
+            document.getElementById('storeDetailsModal').classList.add('active');
         }
+
+        function closeStoreDetailsModal() {
+            document.getElementById('storeDetailsModal').classList.remove('active');
+        }
+
+        document.getElementById('storeDetailsModal').addEventListener('click', function (e) {
+            if (e.target === this) closeStoreDetailsModal();
+        });
 
         // Event listeners
         document.getElementById('searchInput').addEventListener('input', filterStores);

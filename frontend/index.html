@@ -8,6 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MallBuddy - The Premium Shopping Experience</title>
+    <link rel="icon" type="image/png" href="logo.png?v=2">
     <!-- Premium Fonts: Playfair Display for Headings, Inter for Body -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +24,7 @@
         <div class="header-container">
             <div class="logo" onclick="window.location.href='index.html'" style="cursor: pointer;">
                 <div class="logo-icon">
-                    <img src="logo.png" alt="MallBuddy Logo" style="width: 40px; height: 40px; border-radius: 4px; object-fit: cover;">
+                    <img src="logo.png?v=2" alt="MallBuddy logo">
                 </div>
                 <span class="logo-text">MallBuddy</span>
             </div>
@@ -52,6 +53,21 @@
                 <div class="hero-actions">
                     <button class="btn-hero-primary" onclick="document.getElementById('ai-assistant-section').scrollIntoView({behavior: 'smooth'})">Ask the Concierge</button>
                     <button class="btn-hero-secondary" onclick="window.location.href='stores.html'">Explore Stores</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="homepage-offers-section" class="homepage-offers-section">
+            <div class="container">
+                <div class="section-header-centered">
+                    <h2 class="section-heading">Current Offers</h2>
+                    <p class="section-subheading">Discover the latest offers from stores across the mall.</p>
+                </div>
+                <div id="homepageOffersGrid" class="homepage-offers-grid" aria-live="polite">
+                    <p class="homepage-offers-state">Loading current offers...</p>
+                </div>
+                <div class="homepage-offers-footer">
+                    <a class="homepage-offers-link" href="offers.html">View all offers</a>
                 </div>
             </div>
         </section>
@@ -156,13 +172,17 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-brand">
-                <span class="logo-text">MallBuddy</span>
+                <div class="footer-brand-lockup">
+                    <img src="logo.png?v=2" alt="MallBuddy logo">
+                    <span class="logo-text">MallBuddy</span>
+                </div>
                 <p>The ultimate destination for luxury, lifestyle, and leisure.</p>
             </div>
             <div class="footer-links">
                 <a href="stores.html">Stores Directory</a>
                 <a href="offers.html">Latest Offers</a>
                 <a href="map.html">Mall Map</a>
+                <a href="#" onclick="openFeedbackModal(); return false;">Share Feedback</a>
                 <a href="login.html">Member Login</a>
             </div>
         </div>
@@ -171,9 +191,40 @@
         </div>
     </footer>
 
+    <!-- Customer Feedback Modal -->
+    <div id="feedbackModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);z-index:1200;align-items:center;justify-content:center;padding:1rem;">
+        <div style="background:var(--surface,#fff);color:var(--text-primary,#171717);border-radius:16px;padding:2rem;max-width:460px;width:100%;box-shadow:var(--shadow-xl);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h2 style="font-size:1.4rem;">Share Feedback</h2>
+                <button type="button" onclick="closeFeedbackModal()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-secondary);">✕</button>
+            </div>
+            <form id="feedbackForm">
+                <div style="margin-bottom:1rem;">
+                    <label for="feedbackType" style="display:block;font-size:0.875rem;font-weight:500;margin-bottom:0.4rem;">Feedback Type</label>
+                    <select id="feedbackType" style="width:100%;padding:0.7rem;border:1px solid var(--border-color);border-radius:8px;font-family:inherit;">
+                        <option value="general">General Experience</option>
+                        <option value="suggestion">Suggestion</option>
+                        <option value="wrong_navigation">Navigation Issue</option>
+                        <option value="missing_store">Missing Store</option>
+                        <option value="incorrect_response">Chatbot Response</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:1rem;">
+                    <label for="feedbackMessage" style="display:block;font-size:0.875rem;font-weight:500;margin-bottom:0.4rem;">Message</label>
+                    <textarea id="feedbackMessage" required minlength="3" maxlength="2000" placeholder="Tell us about your mall visit or Digital Concierge experience..." style="width:100%;min-height:100px;padding:0.75rem;border:1px solid var(--border-color);border-radius:8px;font-family:inherit;resize:vertical;"></textarea>
+                </div>
+                <p id="feedbackStatus" style="font-size:0.875rem;margin-bottom:0.75rem;"></p>
+                <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+                    <button type="button" onclick="closeFeedbackModal()" style="padding:0.65rem 1.2rem;border:1px solid var(--border-color);background:transparent;border-radius:8px;cursor:pointer;">Cancel</button>
+                    <button type="submit" id="feedbackSubmitBtn" style="padding:0.65rem 1.4rem;background:var(--primary,#111);color:#fff;border:none;border-radius:8px;font-weight:500;cursor:pointer;">Submit Feedback</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="config.js"></script>
     <script src="analytics-tracking.js"></script>
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=5"></script>
 </body>
 
 </html>

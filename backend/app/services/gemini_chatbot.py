@@ -28,7 +28,7 @@ class GeminiChatbotService:
                 print(f"[ERROR] Failed to initialize Gemini client: {e}")
         
         # Model name
-        self.model_name = 'models/gemini-3.6-flash'
+        self.model_name = 'gemini-2.5-flash'
         
         # Conversation history storage
         self.conversations = {}
@@ -38,6 +38,8 @@ class GeminiChatbotService:
         stores = db_context.get('stores', [])
         offers = db_context.get('offers', [])
         events = db_context.get('events', [])
+        facilities = db_context.get('facilities', [])
+        mall = db_context.get('mall') or {}
         
         context = """You are MallBuddy, a friendly and intelligent AI assistant for Elements Mall in Bangalore.
 
@@ -84,13 +86,25 @@ Need directions? Just ask!
 """
         
         # Add stores information
+        if mall:
+            hours = mall.get('operating_hours') or {}
+            context += f"\nMall Info: {mall.get('name', 'Elements Mall')} ({mall.get('address', '')})\n"
+            if hours:
+                context += f"Operating Hours: {json.dumps(hours)}\n"
+
         if stores:
             context += "\nAvailable Stores:\n"
-            for store in stores[:15]:  # Limit to avoid token overflow
-                context += f"- {store.get('name', 'Unknown')}: Floor {store.get('floor', 'N/A')}, Unit {store.get('unit', 'N/A')}"
+            for store in stores[:30]:  # Limit to avoid token overflow
+                context += f"- {store.get('name', 'Unknown')}: Floor {store.get('floor', 'N/A')}, Unit {store.get('unit', 'N/A')} ({store.get('status', 'open')})"
                 if store.get('category_name'):
                     context += f" ({store['category_name']})"
                 context += "\n"
+
+        # Add facilities information
+        if facilities:
+            context += "\nMall Facilities:\n"
+            for fac in facilities[:15]:
+                context += f"- {fac.get('name', 'Facility')} ({fac.get('type', '')}): Floor {fac.get('floor', 'N/A')}, Unit {fac.get('unit', 'N/A')}\n"
         
         # Add offers information
         if offers:
@@ -105,7 +119,7 @@ Need directions? Just ask!
         if events:
             context += "\nUpcoming Events:\n"
             for event in events[:5]:
-                context += f"- {event.get('name', 'Event')}: {event.get('description', '')}\n"
+                context += f"- {event.get('name', 'Event')}: {event.get('description', '')} (Location: {event.get('location', 'Mall')})\n"
         
         context += """
 Important Guidelines:

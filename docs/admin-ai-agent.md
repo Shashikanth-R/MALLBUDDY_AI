@@ -2,6 +2,8 @@
 
 The Admin AI Business Intelligence (BI) Agent provides mall administrators with an interactive, evidence-backed conversational assistant. It leverages a LangGraph state workflow, controlled analytics tools, and Gemini 2.5 Flash to analyze mall telemetry and help admins make business decisions.
 
+The agent reads `ADMIN_GEMINI_API_KEY` for its Gemini client. If that optional variable is unset, it falls back to `GEMINI_API_KEY` for compatibility with existing deployments. Keep production credentials in environment configuration, not source control.
+
 ## Architecture
 
 ```
@@ -44,7 +46,7 @@ LangGraph state graph workflow
 
 ## Predefined Analytics Tools
 
-The agent can call up to 9 distinct analytics tools, each mapped to the existing `analytics_service`:
+The agent can call up to 10 distinct analytics tools, each mapped to read-only analytics services:
 1. `get_overview_analytics`: Retrieves global totals for sessions, clicks, searches, and views.
 2. `get_visitor_analytics`: Fetches session durations, bounce rates, and traffic trends.
 3. `get_category_demand`: Ranks categories by search volume and page views.
@@ -52,8 +54,9 @@ The agent can call up to 9 distinct analytics tools, each mapped to the existing
 5. `get_offer_performance`: Provides CTR (Click-Through Rate) and interaction metrics for promotions.
 6. `get_navigation_analytics`: Tracks wayfinding destination requests.
 7. `get_ai_query_analytics`: Aggregates customer chatbot queries.
-8. `get_recommendation_analytics`: Measures recommendation CTR.
-9. `get_demand_signals`: Ranks category demand/supply ratios.
+8. `get_chatbot_conversation_analytics`: Aggregates persisted customer chat history into broad topic, intent, response-fallback, and trend metrics. It returns no raw transcripts and only includes a 7-day baseline forecast when history meets the stated minimum coverage.
+9. `get_recommendation_analytics`: Measures recommendation CTR.
+10. `get_demand_signals`: Ranks category demand/supply ratios.
 
 ## API Endpoint
 

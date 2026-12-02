@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, date
 from flask_jwt_extended import create_access_token
 from app import create_app, db
 from app.config import TestingConfig
-from app.models import Mall, Offer, Store, User, Category, Admin
+from app.models import ChatMessage, ChatSession, Mall, Offer, Store, User, Category, Admin
 from app.models.analytics import UserEvent, VisitorSession
 
 
@@ -93,6 +93,15 @@ def test_auth_protection(client, user_headers):
     res = client.get('/api/admin/analytics/overview', headers=user_headers)
     assert res.status_code == 403
 
+    res = client.get('/api/admin/analytics/conversations')
+    assert res.status_code == 401
+
+    res = client.get('/api/admin/chats')
+    assert res.status_code == 401
+
+    res = client.get('/api/admin/analytics/conversations', headers=user_headers)
+    assert res.status_code == 403
+
 
 def test_overview_empty_handling(client, admin_headers):
     res = client.get('/api/admin/analytics/overview', headers=admin_headers)
@@ -114,6 +123,147 @@ def test_invalid_date_range(client, admin_headers):
     res = client.get('/api/admin/analytics/overview?start_date=2024-08-23&end_date=2026-08-23', headers=admin_headers)
     assert res.status_code == 400
     assert 'exceed' in res.get_json()['error']
+
+
+def test_chat_conversation_analytics_aggregates_persisted_history(app, client, admin_headers):
+    with app.app_context():
+        now = datetime.now()
+        session = ChatSession(
+            session_id='analytics-conversation-1',
+            mall_id=app.test_mall_id,
+        )
+        db.session.add(session)
+        db.session.flush()
+        db.session.add_all([
+            ChatMessage(
+                session_id=session.id,
+                role='user',
+                message='Show Zara offers for guest@example.test',
+                intent='offers',
+                timestamp=now,
+            ),
+            ChatMessage(
+                session_id=session.id,
+                role='bot',
+                message='Here are the offers.',
+                intent='gemini_powered',
+                timestamp=now,
+            ),
+            ChatMessage(
+                session_id=session.id,
+                role='user',
+                message='Where is Zara?',
+                intent='navigation',
+                timestamp=now,
+            ),
+            ChatMessage(
+                session_id=session.id,
+                role='bot',
+                message="I'm having a bit of trouble right now. Please try again.",
+                intent='fallback',
+                timestamp=now,
+            ),
+        ])
+        db.session.commit()
+
+    response = client.get('/api/admin/analytics/conversations?period=30d', headers=admin_headers)
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['summary']['conversations'] == 1
+    assert data['summary']['user_queries'] == 2
+    assert data['summary']['assistant_responses'] == 2
+    assert data['summary']['fallback_responses'] == 1
+    assert data['summary']['fallback_rate_percent'] == 50.0
+    assert {row['intent'] for row in data['intent_distribution']} == {'offers', 'navigation'}
+    assert any(row['term'] == 'zara' and row['count'] == 2 for row in data['top_terms'])
+    assert data['coverage']['raw_message_text_returned'] is False
+    assert data['forecast']['available'] is False
+    assert 'guest@example.test' not in str(data)
+
+
+def test_chat_query_forecast_requires_sufficient_history(app, client, admin_headers):
+    with app.app_context():
+        now = datetime.now()
+        session = ChatSession(
+            session_id='forecast-conversation-1',
+            mall_id=app.test_mall_id,
+        )
+        db.session.add(session)
+        db.session.flush()
+        for days_ago in range(14):
+            db.session.add(ChatMessage(
+                session_id=session.id,
+                role='user',
+                message='Show Zara offers',
+                intent='offers',
+                timestamp=now - timedelta(days=days_ago),
+            ))
+        db.session.commit()
+
+    response = client.get('/api/admin/analytics/conversations?period=30d', headers=admin_headers)
+    assert response.status_code == 200
+    forecast = response.get_json()['forecast']
+    assert forecast['available'] is True
+    assert forecast['method'] == '14-day observed daily-average baseline'
+    assert forecast['expected_queries_next_7_days'] == 7.0
+
+
+def test_conversation_analytics_is_scoped_to_mall(app, client, admin_headers):
+    with app.app_context():
+        other_mall = Mall(name='Other Mall', city='City', address='Other address', operating_hours={})
+        db.session.add(other_mall)
+        db.session.flush()
+        other_session = ChatSession(session_id='other-mall-chat', mall_id=other_mall.id)
+        db.session.add(other_session)
+        db.session.flush()
+        db.session.add(ChatMessage(
+            session_id=other_session.id,
+            role='user',
+            message='Need food options',
+            intent='other',
+            timestamp=datetime.now(),
+        ))
+        other_mall_id = other_mall.id
+        db.session.commit()
+
+    response = client.get(
+        f'/api/admin/analytics/conversations?period=30d&mall_id={other_mall_id}',
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['coverage']['mall_id'] == other_mall_id
+    assert data['summary']['user_queries'] == 1
+
+
+def test_customer_chat_records_intent_and_response_outcome(app, client, monkeypatch):
+    monkeypatch.setattr(
+        'app.routes.chat.chatbot.generate_response',
+        lambda **kwargs: {
+            'response': 'Here are current offers.',
+            'suggestions': [],
+            'intent': 'gemini_powered',
+            'success': True,
+        },
+    )
+
+    response = client.post('/api/chat/', json={
+        'session_id': 'analytics-flow-conversation',
+        'user_message': 'What offers are available at Zara?',
+        'mall_id': app.test_mall_id,
+    })
+    assert response.status_code == 200
+
+    with app.app_context():
+        session = ChatSession.query.filter_by(
+            session_id='analytics-flow-conversation'
+        ).one()
+        messages = session.messages.order_by(ChatMessage.timestamp).all()
+
+    assert messages[0].role == 'user'
+    assert messages[0].intent == 'offers'
+    assert messages[1].role == 'bot'
+    assert messages[1].intent == 'gemini_powered'
 
 
 def test_analytics_calculations(app, client, admin_headers):

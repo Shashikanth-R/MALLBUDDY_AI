@@ -8,6 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Offers & Events - MallBuddy</title>
+    <link rel="icon" type="image/png" href="logo.png?v=2">
     <link rel="stylesheet" href="styles.css">
         <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -225,6 +226,10 @@
             text-align: center;
         }
 
+        .featured-section[hidden] {
+            display: none;
+        }
+
         .featured-title {
             font-size: 2.5rem;
             font-weight: 700;
@@ -259,6 +264,31 @@
             padding: 3rem;
             color: #6B7280;
         }
+
+        .detail-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        .detail-modal-overlay.active {
+            display: flex;
+        }
+
+        .detail-modal-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 480px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+        }
     </style>
     <script src="config.js"></script>
     <script src="auth-guard.js"></script>
@@ -270,7 +300,7 @@
         <div class="header-container">
             <div class="logo" onclick="window.location.href='index.html'" style="cursor: pointer;">
                 <div class="logo-icon">
-                    <img src="logo.png" alt="MallBuddy Logo" style="width: 40px; height: 40px; border-radius: 4px; object-fit: cover;">
+                    <img src="logo.png?v=2" alt="MallBuddy logo">
                 </div>
                 <span class="logo-text">MallBuddy</span>
             </div>
@@ -298,9 +328,9 @@
         </div>
 
         <!-- Featured Section -->
-        <div class="featured-section">
-            <div class="featured-title">🔥 Weekend Special!</div>
-            <div class="featured-subtitle">Up to 50% off on selected stores</div>
+        <div class="featured-section" id="featuredOfferSection" hidden>
+            <div class="featured-title" id="featuredOfferTitle"></div>
+            <div class="featured-subtitle" id="featuredOfferDescription"></div>
             <button class="featured-cta" onclick="scrollToOffers()">Explore Offers</button>
         </div>
 
@@ -325,18 +355,53 @@
         </div>
     </main>
 
+    <!-- Details Modal -->
+    <div class="detail-modal-overlay" id="detailModal">
+        <div class="detail-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h2 id="detailModalTitle" style="font-size:1.4rem;color:#1F2937;">Details</h2>
+                <button type="button" onclick="closeDetailModal()" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#6B7280;">✕</button>
+            </div>
+            <div id="detailModalBody" style="color:#4B5563;line-height:1.6;"></div>
+            <div style="margin-top:1.5rem;display:flex;justify-content:flex-end;gap:0.75rem;">
+                <button type="button" class="offer-action" onclick="closeDetailModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
     <script src="config.js"></script>
     <script src="analytics-tracking.js"></script>
     <script>
         // BACKEND_URL is now provided by config.js
         const BACKEND_URL = window.BACKEND_URL || 'http://localhost:5000';
+        let loadedOffers = [];
+        let loadedEvents = [];
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            })[ch]);
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.remove('active');
+        }
+        document.getElementById('detailModal').addEventListener('click', function (e) {
+            if (e.target === this) closeDetailModal();
+        });
 
         // Load offers
         async function loadOffers() {
             try {
-                const response = await fetch(`${BACKEND_URL}/api/offers/`);
+                const response = await fetch(`${BACKEND_URL}/api/offers/?mall_id=1`);
+                if (!response.ok) throw new Error(`Offers request failed with status ${response.status}`);
                 const data = await response.json();
                 const offers = data.offers || [];
+                loadedOffers = offers;
                 displayOffers(offers);
             } catch (error) {
                 console.error('Error loading offers:', error);
@@ -351,6 +416,16 @@
         // Display offers
         function displayOffers(offers) {
             const grid = document.getElementById('offersGrid');
+            const featuredOffer = offers.find(offer => offer.is_featured);
+            const featuredSection = document.getElementById('featuredOfferSection');
+            if (featuredOffer) {
+                document.getElementById('featuredOfferTitle').textContent = `🔥 ${featuredOffer.title}`;
+                document.getElementById('featuredOfferDescription').textContent =
+                    `${featuredOffer.store_name || 'Mall offer'} · ${featuredOffer.description || ''}`;
+                featuredSection.hidden = false;
+            } else {
+                featuredSection.hidden = true;
+            }
 
             if (offers.length === 0) {
                 grid.innerHTML = `
@@ -372,9 +447,9 @@
                             🎉
                         </div>
                         <div class="offer-content">
-                            <div class="offer-title">${offer.title}</div>
-                            <div class="offer-store">📍 ${offer.store_name || 'Multiple Stores'}</div>
-                            <div class="offer-description">${offer.description || 'Amazing deal available now!'}</div>
+                            <div class="offer-title">${escapeHtml(offer.title)}</div>
+                            <div class="offer-store">📍 ${escapeHtml(offer.store_name || 'Multiple Stores')}</div>
+                            <div class="offer-description">${escapeHtml(offer.description || 'Amazing deal available now!')}</div>
                             <div class="offer-footer">
                                 <div class="offer-validity">
                                     ${daysLeft > 0 ? `${daysLeft} days left` : 'Ending soon!'}
@@ -395,6 +470,7 @@
                 const response = await fetch(`${BACKEND_URL}/api/events/?mall_id=1`);
                 const data = await response.json();
                 const events = data.events || [];
+                loadedEvents = events;
                 displayEvents(events);
             } catch (error) {
                 console.error('Error loading events:', error);
@@ -430,11 +506,11 @@
                 return `
                     <div class="event-card" onclick="viewEvent(${event.id})">
                         <div class="event-date">📅 ${formattedDate}</div>
-                        <div class="event-name">${event.name}</div>
-                        <div class="event-description">${event.description || 'Join us for this exciting event!'}</div>
+                        <div class="event-name">${escapeHtml(event.name)}</div>
+                        <div class="event-description">${escapeHtml(event.description || 'Join us for this exciting event!')}</div>
                         <div class="event-location">
                             <span>📍</span>
-                            <span>${event.location || 'Elements Mall'}</span>
+                            <span>${escapeHtml(event.location || 'Elements Mall')}</span>
                         </div>
                     </div>
                 `;
@@ -442,21 +518,61 @@
         }
 
         // View offer details
-        function viewOffer(offerId) {
+        async function viewOffer(offerId) {
             MallBuddyAnalytics.track('offer_view', { offer_id: offerId });
-            alert(`Viewing offer details - Feature coming soon!`);
+            let offer = loadedOffers.find(o => o.id === offerId);
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/offers/${offerId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.offer) offer = data.offer;
+                }
+            } catch (err) {
+                console.warn('Using cached offer details:', err);
+            }
+            if (!offer) return;
+            document.getElementById('detailModalTitle').textContent = offer.title;
+            document.getElementById('detailModalBody').innerHTML = `
+                <p style="margin-bottom:0.75rem;"><strong>Store:</strong> ${escapeHtml(offer.store_name || 'Elements Mall')}</p>
+                <p style="margin-bottom:0.75rem;">${escapeHtml(offer.description || '')}</p>
+                <p style="font-size:0.9rem;color:#6B7280;">Valid from ${escapeHtml(offer.start_date)} to ${escapeHtml(offer.end_date)}</p>
+            `;
+            document.getElementById('detailModal').classList.add('active');
         }
 
         // Claim offer
         function claimOffer(offerId) {
             MallBuddyAnalytics.track('offer_click', { offer_id: offerId });
-            alert(`Offer claimed! Show this at the store to redeem.`);
+            const offer = loadedOffers.find(o => o.id === offerId);
+            document.getElementById('detailModalTitle').textContent = 'Offer Claimed!';
+            document.getElementById('detailModalBody').innerHTML = `
+                <p style="margin-bottom:0.75rem;">You have claimed <strong>${escapeHtml(offer ? offer.title : 'this offer')}</strong>.</p>
+                <p style="color:#6B7280;">Show this screen at <strong>${escapeHtml(offer?.store_name || 'the store')}</strong> before ${escapeHtml(offer?.end_date || 'expiry')} to redeem.</p>
+            `;
+            document.getElementById('detailModal').classList.add('active');
         }
 
         // View event details
-        function viewEvent(eventId) {
+        async function viewEvent(eventId) {
             MallBuddyAnalytics.track('event_view', { event_id: eventId });
-            alert(`Event details - Feature coming soon!`);
+            let ev = loadedEvents.find(e => e.id === eventId);
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/events/${eventId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.event) ev = data.event;
+                }
+            } catch (err) {
+                console.warn('Using cached event details:', err);
+            }
+            if (!ev) return;
+            document.getElementById('detailModalTitle').textContent = ev.name;
+            document.getElementById('detailModalBody').innerHTML = `
+                <p style="margin-bottom:0.75rem;"><strong>When:</strong> ${new Date(ev.event_date).toLocaleString()}</p>
+                <p style="margin-bottom:0.75rem;"><strong>Where:</strong> ${escapeHtml(ev.location || 'Elements Mall')}</p>
+                <p>${escapeHtml(ev.description || '')}</p>
+            `;
+            document.getElementById('detailModal').classList.add('active');
         }
 
         // Scroll to offers

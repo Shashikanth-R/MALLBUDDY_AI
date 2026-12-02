@@ -1,5 +1,5 @@
 # Import all models for easy access
-from app.models.user import User, Admin
+from app.models.user import User, Admin, CustomerSession, AccountRestriction
 from app.models.mall import Mall, Category, Facility
 from app.models.store import Store
 from app.models.offer import Offer
@@ -20,6 +20,8 @@ from app.models.analytics import (
 __all__ = [
     'User',
     'Admin',
+    'CustomerSession',
+    'AccountRestriction',
     'Mall',
     'Category',
     'Facility',

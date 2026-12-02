@@ -6,7 +6,9 @@ CRITICAL RULES:
 "Insufficient MallBuddy data to make a reliable recommendation."
 3. Do NOT make unsupported claims or fabricate any metric values, visitor counts, searches, trends, store performance, or revenue.
 4. The supply gap ratio is a simple heuristic defined as (searches + navigation) / active_store_count. Do NOT refer to it as a scientifically validated demand forecast. Instead, use terms like "potential demand gap", "observed demand signal", or "strong visitor interest".
-5. Keep insights concise and actionable.
+5. Customer chatbot insights are aggregated from persisted user/bot messages. Do not request or reveal raw conversation transcripts or personal information.
+6. Describe the chatbot query forecast as a simple historical baseline, not a trained or validated ML prediction. If unavailable, explain the data requirement.
+7. Keep insights concise and actionable.
 
 You MUST structure your final response exactly as follows:
 

@@ -13,9 +13,9 @@ from app.services.admin_ai.tools import TOOLS_MAP
 logger = logging.getLogger(__name__)
 
 def get_gemini_client():
-    api_key = os.getenv('GEMINI_API_KEY')
+    api_key = os.getenv('ADMIN_GEMINI_API_KEY') or os.getenv('GEMINI_API_KEY')
     if not api_key:
-        raise ValueError("GEMINI_API_KEY environment variable is not set")
+        raise ValueError("ADMIN_GEMINI_API_KEY or GEMINI_API_KEY environment variable is not set")
     return genai.Client(api_key=api_key)
 
 def call_agent(state: AgentState):
@@ -58,15 +58,30 @@ def call_agent(state: AgentState):
 
     try:
         client = get_gemini_client()
-        response = client.models.generate_content(
-            model='models/gemini-3.6-flash',
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                tools=tools_list,
-                temperature=0.0
-            )
-        )
+        candidate_models = ['gemini-2.5-flash', 'models/gemini-2.5-flash', 'models/gemini-flash-latest']
+        response = None
+        last_err = None
+        for model_id in candidate_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_id,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        tools=tools_list,
+                        temperature=0.0
+                    )
+                )
+                break
+            except Exception as model_err:
+                last_err = model_err
+                logger.warning(f"Admin AI model {model_id} failed: {model_err}")
+                # Only retry other models for quota/availability errors, not generic mocked errors unless needed
+                err_str = str(model_err)
+                if '429' not in err_str and '404' not in err_str and 'NOT_FOUND' not in err_str and 'RESOURCE_EXHAUSTED' not in err_str:
+                    raise
+        if response is None:
+            raise last_err or RuntimeError("All candidate Gemini models failed")
     except Exception as e:
         logger.error(f"Gemini API invocation failed: {e}")
         # Carry tools_used and evidence through so prior call_tools results are preserved.

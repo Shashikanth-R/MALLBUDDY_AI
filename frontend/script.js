@@ -2,6 +2,7 @@
 let sessionId = generateSessionId();
 let chatHistory = [];
 let isFirstMessage = true;
+let homepageRevealObserver = null;
 
 
 
@@ -10,16 +11,122 @@ function generateSessionId() {
     return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
 }
 
+function observeHomepageReveals(root = document) {
+    const revealElements = root.querySelectorAll(
+        '.ai-section .section-header-centered, .welcome-card, .quick-actions-grid, ' +
+        '.features-grid, .feature-card, .facilities-section .section-header-centered, ' +
+        '.facilities-grid, .facility-item, .homepage-offers-section .section-header-centered, ' +
+        '.homepage-offer-card'
+    );
+
+    revealElements.forEach((element, index) => {
+        if (element.classList.contains('scroll-animate')) return;
+        element.classList.add('scroll-animate');
+        element.style.setProperty('--reveal-delay', `${(index % 4) * 70}ms`);
+        if (homepageRevealObserver) {
+            homepageRevealObserver.observe(element);
+        } else {
+            element.classList.add('is-visible');
+        }
+    });
+}
+
+function createHomepageOfferCard(offer) {
+    const card = document.createElement('article');
+    card.className = 'homepage-offer-card';
+
+    const accent = document.createElement('div');
+    accent.className = 'homepage-offer-accent';
+
+    const mark = document.createElement('span');
+    mark.className = 'homepage-offer-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 11 3.83A2 2 0 0 0 9.59 3H4a1 1 0 0 0-1 1v5.59A2 2 0 0 0 3.59 11L13.17 20.6a2 2 0 0 0 2.83 0l4.59-4.6a2 2 0 0 0 0-2.82Z"/><circle cx="7.5" cy="7.5" r=".75"/></svg>';
+
+    const badge = document.createElement('span');
+    badge.className = 'homepage-offer-badge';
+    badge.textContent = offer.is_featured ? 'Featured' : 'Current offer';
+    accent.append(mark, badge);
+
+    const content = document.createElement('div');
+    content.className = 'homepage-offer-content';
+
+    const store = document.createElement('p');
+    store.className = 'homepage-offer-store';
+    store.textContent = offer.store_name || 'Mall offer';
+
+    const title = document.createElement('h3');
+    title.className = 'homepage-offer-title';
+    title.textContent = offer.title || '';
+
+    const description = document.createElement('p');
+    description.className = 'homepage-offer-description';
+    description.textContent = offer.description || '';
+
+    const validity = document.createElement('p');
+    validity.className = 'homepage-offer-validity';
+    const endDate = new Date(`${offer.end_date}T00:00:00`);
+    validity.textContent = Number.isNaN(endDate.getTime())
+        ? 'Offer available now'
+        : `Valid through ${endDate.toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        })}`;
+
+    content.append(store, title, description, validity);
+    card.append(accent, content);
+    return card;
+}
+
+async function loadHomepageOffers() {
+    const grid = document.getElementById('homepageOffersGrid');
+    if (!grid) return;
+
+    try {
+        const backendUrl = window.BACKEND_URL || 'http://localhost:5000';
+        const response = await fetch(`${backendUrl}/api/offers/?mall_id=1`);
+        if (!response.ok) {
+            throw new Error(`Offers request failed with status ${response.status}`);
+        }
+        const data = await response.json();
+        const offers = Array.isArray(data.offers) ? data.offers : [];
+        grid.textContent = '';
+
+        if (offers.length === 0) {
+            const emptyState = document.createElement('p');
+            emptyState.className = 'homepage-offers-state';
+            emptyState.textContent = 'No active offers at the moment. Check back soon!';
+            grid.appendChild(emptyState);
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        offers.forEach(offer => fragment.appendChild(createHomepageOfferCard(offer)));
+        grid.appendChild(fragment);
+        observeHomepageReveals(grid);
+    } catch (error) {
+        console.error('Unable to load homepage offers:', error);
+        grid.textContent = '';
+        const errorState = document.createElement('p');
+        errorState.className = 'homepage-offers-state';
+        errorState.textContent = 'Unable to load offers. Please try again later.';
+        grid.appendChild(errorState);
+    }
+}
+
 // Navigation functions
 function navigateTo(page) {
     if (page === 'login') {
         window.location.href = 'login.html';
     } else if (page === 'signup') {
         window.location.href = 'signup.html';
-    } else if (page === 'navigate') {
-        alert('Navigation feature - Coming soon!');
-    } else if (page === 'map') {
-        alert('Mall map feature - Coming soon!');
+    } else if (page === 'navigate' || page === 'map') {
+        window.location.href = 'map.html';
+    } else if (page === 'stores') {
+        window.location.href = 'stores.html';
+    } else if (page === 'offers') {
+        window.location.href = 'offers.html';
     }
 }
 
@@ -279,16 +386,77 @@ function handleSuggestionClick(suggestion) {
         document.getElementById('chatInput').value = suggestion.data.message;
         sendMessage();
     } else if (suggestion.action === 'navigate') {
-        console.log('Navigate to:', suggestion.data);
-        addMessage(`Starting navigation to ${suggestion.data.destination}...`, 'bot');
+        const dest = suggestion.data?.destination || '';
+        window.location.href = dest
+            ? `map.html?from=main_entrance&to=${encodeURIComponent(dest)}`
+            : 'map.html';
     } else if (suggestion.action === 'view_offers') {
-        console.log('View offers for:', suggestion.data);
-        addMessage('Here are the current offers. (Feature coming soon!)', 'bot');
+        window.location.href = 'offers.html';
     } else if (suggestion.action === 'view_stores') {
-        console.log('View stores:', suggestion.data);
-        addMessage('Showing stores in this category. (Feature coming soon!)', 'bot');
+        window.location.href = 'stores.html';
     }
 }
+
+function openFeedbackModal() {
+    const modal = document.getElementById('feedbackModal');
+    const status = document.getElementById('feedbackStatus');
+    if (status) {
+        status.textContent = '';
+        status.style.color = '';
+    }
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeFeedbackModal() {
+    const modal = document.getElementById('feedbackModal');
+    if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const feedbackModal = document.getElementById('feedbackModal');
+    if (feedbackModal) {
+        feedbackModal.addEventListener('click', (e) => {
+            if (e.target === feedbackModal) closeFeedbackModal();
+        });
+    }
+    const feedbackForm = document.getElementById('feedbackForm');
+    if (feedbackForm) {
+        feedbackForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const type = document.getElementById('feedbackType').value;
+            const message = document.getElementById('feedbackMessage').value.trim();
+            const statusEl = document.getElementById('feedbackStatus');
+            const submitBtn = document.getElementById('feedbackSubmitBtn');
+            const backendUrl = window.BACKEND_URL || 'http://localhost:5000';
+            const token = localStorage.getItem('token');
+
+            submitBtn.disabled = true;
+            statusEl.textContent = 'Submitting...';
+            statusEl.style.color = 'var(--text-secondary)';
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const res = await fetch(`${backendUrl}/api/feedback/`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ type, message, session_id: sessionId })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to submit feedback');
+                MallBuddyAnalytics.track('feedback_submitted', { metadata: { type } });
+                statusEl.textContent = 'Thank you! Your feedback has been submitted.';
+                statusEl.style.color = '#10B981';
+                feedbackForm.reset();
+                setTimeout(closeFeedbackModal, 1200);
+            } catch (err) {
+                statusEl.textContent = err.message || 'Unable to submit feedback.';
+                statusEl.style.color = '#EF4444';
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+    }
+});
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -313,24 +481,16 @@ if (typeof module !== 'undefined' && module.exports) {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     // Add scroll-animate class to sections and cards dynamically
-    const elementsToAnimate = document.querySelectorAll('.ai-section, .features-grid, .facilities-grid, .feature-card, .facility-item, .store-card, .offer-card, .filter-section');
-    elementsToAnimate.forEach(el => el.classList.add('scroll-animate'));
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, {
-        root: null,
-        rootMargin: '0px',
-        threshold: 0.1
-    });
-
-    // We delay slightly to allow DOM to settle before observing
-    setTimeout(() => {
-        document.querySelectorAll('.scroll-animate').forEach(el => observer.observe(el));
-    }, 100);
+    if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        homepageRevealObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    homepageRevealObserver.unobserve(entry.target);
+                }
+            });
+        }, { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
+    }
+    observeHomepageReveals();
+    loadHomepageOffers();
 });

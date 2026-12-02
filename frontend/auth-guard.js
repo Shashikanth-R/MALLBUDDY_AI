@@ -15,9 +15,19 @@
     // Hybrid pages (accessible to everyone, but shows user info if logged in)
     const hybridPages = ['index.html'];
     const isHybrid = hybridPages.some(page => currentPath.endsWith(page)) || currentPath === '/' || currentPath.endsWith('/MALLBUDDY-main/frontend/');
-    
+    const isAdminPage = currentPath.endsWith('admin.html');
+
     // Protected pages (redirect to login if not logged in)
     const isProtected = !isGuestOnly && !isHybrid;
+
+    // Ensure navigateTo exists on all pages that include header login/signup buttons
+    if (typeof window.navigateTo !== 'function') {
+        window.navigateTo = function (page) {
+            if (page === 'login') window.location.href = 'login.html';
+            else if (page === 'signup') window.location.href = 'signup.html';
+            else if (page === 'navigate' || page === 'map') window.location.href = 'map.html';
+        };
+    }
 
     // Handle bfcache (Back/Forward Cache) restores
     window.addEventListener('pageshow', function (event) {
@@ -61,10 +71,23 @@
                 }
             } else {
                 // Token is valid
+                const profileData = await response.json().catch(() => ({}));
+                const account = profileData.user || {};
+                const isAdminAccount = Boolean(account.role);
+                if (isAdminAccount) {
+                    localStorage.setItem('userType', 'admin');
+                    localStorage.setItem('user', JSON.stringify(account));
+                }
+
+                if (isAdminPage && !isAdminAccount) {
+                    window.location.replace('index.html');
+                    return;
+                }
+
                 if (isGuestOnly) {
                     // Active session, redirect away from login/signup
                     const userType = localStorage.getItem('userType');
-                    if (userType === 'admin') {
+                    if (userType === 'admin' || isAdminAccount) {
                         window.location.replace('admin.html');
                     } else {
                         window.location.replace('index.html');

@@ -1,0 +1,3295 @@
+[
+  {
+    "method": "GET",
+    "path": "/",
+    "expected": "API info JSON",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "documentation": "Visit http://localhost:3000 for the frontend application",
+      "endpoints": {
+        "admin": {
+          "stats": "GET /api/admin/dashboard/stats"
+        },
+        "auth": {
+          "login": "POST /api/auth/login",
+          "profile": "GET /api/auth/profile",
+          "register": "POST /api/auth/register"
+        },
+        "chat": {
+          "history": "GET /api/chat/history?session_id=<id>",
+          "send": "POST /api/chat"
+        },
+        "events": {
+          "list": "GET /api/events",
+          "upcoming": "GET /api/events/upcoming"
+        },
+        "facilities": {
+          "by_type": "GET /api/facilities?type=<type>",
+          "list": "GET /api/facilities"
+        },
+        "health": "/health",
+        "navigation": {
+          "map": "GET /api/navigation/map/<mall_id>",
+          "route": "GET /api/navigation?from=<location>&to=<location>"
+        },
+        "offers": {
+          "featured": "GET /api/offers/featured",
+          "list": "GET /api/offers"
+        },
+        "stores": {
+          "get": "GET /api/stores/<id>",
+          "list": "GET /api/stores",
+          "search": "GET /api/stores/search?q=<query>"
+        }
+      },
+      "service": "MallBuddy API",
+      "status": "running",
+      "version": "1.0.0"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "expected": "Healthy status",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "service": "MallBuddy API",
+      "status": "healthy"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/debug/db",
+    "expected": "DB diagnostics",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "dialect": "sqlite",
+      "driver": "sqlite",
+      "error": null,
+      "tables": [
+        "account_restrictions",
+        "admins",
+        "ai_business_insights",
+        "audit_logs",
+        "categories",
+        "category_demand",
+        "chat_messages",
+        "chat_sessions",
+        "chatbot_settings",
+        "customer_segments",
+        "customer_sessions",
+        "daily_mall_metrics",
+        "events",
+        "facilities",
+        "feedback",
+        "knowledge_docs",
+        "malls",
+        "offer_performance",
+        "offers",
+        "routes",
+        "store_performance",
+        "stores",
+        "user_events",
+        "users",
+        "visitor_sessions"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/register (invalid)",
+    "expected": "400 validation error",
+    "status": 400,
+    "ok": false,
+    "body": {
+      "error": "Missing required fields"
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "expected": "201 created + token",
+    "status": 201,
+    "ok": true,
+    "body": {
+      "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmcmVzaCI6ZmFsc2UsImlhdCI6MTc5NjIzNDE4OSwianRpIjoiOTc4ZmI1YjktNDFkMy00NzY3LTkyODAtNDZjNjdmMjAxM2VjIiwidHlwZSI6ImFjY2VzcyIsInN1YiI6IjIiLCJuYmYiOjE3OTYyMzQxODksImNzcmYiOiJhMWQ3ZDFkYi02YWI4LTQ3YzctOWIyYy0xOTBmNWYwYjMwM2QiLCJleHAiOjE3OTYyMzc3ODl9.67J8ruKeTz_Xp1cM7Fekng92RnCDZXeGUGyyDpaTEJQ",
+      "message": "User registered successfully",
+      "user": {
+        "created_at": "2026-12-02T17:56:29.365551",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": true,
+        "last_login": "2026-12-02T17:56:29.364230",
+        "name": "Audit User"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/profile (unauth)",
+    "expected": "401 Unauthorized",
+    "status": 401,
+    "ok": false,
+    "body": {
+      "msg": "Missing Authorization Header"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/profile",
+    "expected": "200 customer profile",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "user": {
+        "created_at": "2026-12-02T17:56:29.365551",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": true,
+        "last_login": "2026-12-02T17:56:29.364230",
+        "name": "Audit User"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "PUT",
+    "path": "/api/auth/profile",
+    "expected": "200 updated profile",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Profile updated successfully",
+      "user": {
+        "created_at": "2026-12-02T17:56:29.365551",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": true,
+        "last_login": "2026-12-02T17:56:29.364230",
+        "name": "Audit User Updated"
+      }
+    },
+    "note": "phone persisted? False"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/change-password",
+    "expected": "200 password changed",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Password changed successfully"
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/login (old pass)",
+    "expected": "401 invalid credentials",
+    "status": 401,
+    "ok": false,
+    "body": {
+      "error": "Invalid credentials"
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "expected": "200 login + token",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmcmVzaCI6ZmFsc2UsImlhdCI6MTc5NjIzNDE4OSwianRpIjoiOWMxOTBjMTctNGE5Zi00ZjgyLWEzNWMtNjY5MDZhNDc0NWNiIiwidHlwZSI6ImFjY2VzcyIsInN1YiI6IjIiLCJuYmYiOjE3OTYyMzQxODksImNzcmYiOiJiM2RlZDUxZi04MzcyLTQ5MTUtYTIwNi1jMjU0ZGNjNjI4YmMiLCJleHAiOjE3OTYyMzc3ODl9.FTgeZ0huyruFr0iZKAFrhZHcKqEvQC2UmHTX8l09suE",
+      "message": "Login successful",
+      "user": {
+        "created_at": "2026-12-02T17:56:29.365551",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": true,
+        "last_login": "2026-12-02T17:56:29.974048",
+        "name": "Audit User Updated"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/admin/login",
+    "expected": "200 admin token",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmcmVzaCI6ZmFsc2UsImlhdCI6MTc5NjIzNDE5MCwianRpIjoiMmM0YTkxYmEtZTBjYy00OTUyLWFlOWUtZDUxZTA5NDU0YjE5IiwidHlwZSI6ImFjY2VzcyIsInN1YiI6IjEiLCJuYmYiOjE3OTYyMzQxOTAsImNzcmYiOiJhZjRhZGVkZC0wMmU3LTQ3ZDgtYWExNy0xNjNmMDQ0NDM1OWMiLCJleHAiOjE3OTYyMzc3OTAsInJvbGUiOiJhZG1pbiIsImlzX2FkbWluIjp0cnVlfQ.3bsk5fzq4gJ1Mp1nz1NuX45DVdUh7t_YnJk4rZQOY9I",
+      "admin": {
+        "created_at": "2026-12-02T14:07:26.309245",
+        "email": "admin@mallbuddy.com",
+        "id": 1,
+        "is_active": true,
+        "name": "System Administrator",
+        "role": "super_admin"
+      },
+      "message": "Admin login successful"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 9,
+      "has_next": false,
+      "has_prev": false,
+      "page": 1,
+      "pages": 1,
+      "stores": [
+        {
+          "category_id": 6,
+          "category_name": "Sports",
+          "created_at": "2026-12-02T14:09:01.317725",
+          "description": "Sports apparel and shoes",
+          "floor": "2",
+          "id": 4,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Adidas",
+          "status": "open",
+          "unit": "205",
+          "updated_at": "2026-12-02T14:09:01.317726"
+        },
+        {
+          "category_id": 3,
+          "category_name": "Electronics",
+          "created_at": "2026-12-02T14:09:01.317731",
+          "description": "Electronics and gadgets store",
+          "floor": "2",
+          "id": 6,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Croma Electronics",
+          "status": "open",
+          "unit": "215",
+          "updated_at": "2026-12-02T14:09:01.317732"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317719",
+          "description": "Affordable fashion for all",
+          "floor": "1",
+          "id": 2,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "H&M",
+          "status": "open",
+          "unit": "110",
+          "updated_at": "2026-12-02T14:09:01.317721"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317733",
+          "description": "Fast food restaurant",
+          "floor": "3",
+          "id": 7,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "McDonald's",
+          "status": "open",
+          "unit": "301",
+          "updated_at": "2026-12-02T14:09:01.317735"
+        },
+        {
+          "category_id": 6,
+          "category_name": "Sports",
+          "created_at": "2026-12-02T14:09:01.317728",
+          "description": "Athletic footwear and apparel",
+          "floor": "2",
+          "id": 5,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Nike",
+          "status": "open",
+          "unit": "210",
+          "updated_at": "2026-12-02T14:09:01.317729"
+        },
+        {
+          "category_id": 4,
+          "category_name": "Entertainment",
+          "created_at": "2026-12-02T14:09:01.317739",
+          "description": "Multiplex cinema with IMAX",
+          "floor": "4",
+          "id": 9,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "PVR Cinemas",
+          "status": "open",
+          "unit": "401",
+          "updated_at": "2026-12-02T14:09:01.317740"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317736",
+          "description": "Pizza and Italian cuisine",
+          "floor": "3",
+          "id": 8,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Pizza Hut",
+          "status": "open",
+          "unit": "305",
+          "updated_at": "2026-12-02T14:09:01.317737"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317722",
+          "description": "Premium coffee and beverages",
+          "floor": "1",
+          "id": 3,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Starbucks",
+          "status": "open",
+          "unit": "115",
+          "updated_at": "2026-12-02T14:09:01.317724"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        }
+      ],
+      "total": 9
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/?mall_id=1&category_id=1&floor=1&status=open&sort=name",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 2,
+      "has_next": false,
+      "has_prev": false,
+      "page": 1,
+      "pages": 1,
+      "stores": [
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317719",
+          "description": "Affordable fashion for all",
+          "floor": "1",
+          "id": 2,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "H&M",
+          "status": "open",
+          "unit": "110",
+          "updated_at": "2026-12-02T14:09:01.317721"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        }
+      ],
+      "total": 2
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/?category_id=invalid",
+    "expected": "expected response",
+    "status": 500,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n  <head>\n    <title>ValueError: invalid literal for int() with base 10: &#39;invalid&#39;\n // Werkzeug Debugger</title>\n    <link rel=\"stylesheet\" href=\"?__debugger__=yes&amp;cmd=resource&amp;f=style.css\">\n    <link rel=\"shortcut icon\"\n        href=\"?__debugger__=yes&a",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "store": {
+        "category_id": 1,
+        "category_name": "Fashion",
+        "created_at": "2026-12-02T14:09:01.317714",
+        "description": "International fashion brand",
+        "floor": "1",
+        "id": 1,
+        "logo_url": null,
+        "mall_id": 1,
+        "name": "Zara",
+        "status": "open",
+        "unit": "105",
+        "updated_at": "2026-12-02T14:09:01.317718"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/99999",
+    "expected": "expected response",
+    "status": 404,
+    "ok": false,
+    "body": {
+      "error": "Store not found"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/search?q=Zara",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 1,
+      "page": 1,
+      "pages": 1,
+      "query": "Zara",
+      "stores": [
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        }
+      ],
+      "total": 1
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/search",
+    "expected": "expected response",
+    "status": 400,
+    "ok": false,
+    "body": {
+      "error": "Search query required"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/categories",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "categories": [
+        {
+          "description": "Clothing and apparel stores",
+          "icon": "\ud83d\udc57",
+          "id": 1,
+          "name": "Fashion",
+          "store_count": 2
+        },
+        {
+          "description": "Restaurants and food courts",
+          "icon": "\ud83c\udf54",
+          "id": 2,
+          "name": "Food & Beverages",
+          "store_count": 3
+        },
+        {
+          "description": "Electronics and gadgets",
+          "icon": "\ud83d\udcf1",
+          "id": 3,
+          "name": "Electronics",
+          "store_count": 1
+        },
+        {
+          "description": "Movies, games, and entertainment",
+          "icon": "\ud83c\udfac",
+          "id": 4,
+          "name": "Entertainment",
+          "store_count": 1
+        },
+        {
+          "description": "Beauty and cosmetics",
+          "icon": "\ud83d\udc84",
+          "id": 5,
+          "name": "Beauty",
+          "store_count": 0
+        },
+        {
+          "description": "Sports and fitness",
+          "icon": "\u26bd",
+          "id": 6,
+          "name": "Sports",
+          "store_count": 2
+        },
+        {
+          "description": "Home decor and lifestyle products",
+          "icon": "\ud83c\udfe0",
+          "id": 7,
+          "name": "Home & Lifestyle",
+          "store_count": 0
+        },
+        {
+          "description": "Toys, kids clothing, and accessories",
+          "icon": "\ud83e\uddf8",
+          "id": 8,
+          "name": "Kids",
+          "store_count": 0
+        }
+      ],
+      "count": 8
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/stores/floors?mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 4,
+      "floors": [
+        {
+          "floor": "1",
+          "store_count": 3
+        },
+        {
+          "floor": "2",
+          "store_count": 3
+        },
+        {
+          "floor": "3",
+          "store_count": 2
+        },
+        {
+          "floor": "4",
+          "store_count": 1
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/offers/?mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 3,
+      "offers": [
+        {
+          "created_at": "2026-12-02T17:30:36.522248",
+          "description": "Get 30% discount on all winter wear",
+          "end_date": "2027-01-01",
+          "id": 2,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 1,
+          "store_name": "Zara",
+          "title": "30% off on Winter Collection",
+          "updated_at": "2026-12-02T17:30:36.522254"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.529123",
+          "description": "Buy any 2 items and get 1 free",
+          "end_date": "2026-12-17",
+          "id": 3,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 5,
+          "store_name": "Nike",
+          "title": "Buy 2 Get 1 Free",
+          "updated_at": "2026-12-02T17:30:36.529131"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.532637",
+          "description": "Book tickets online and get 20% discount",
+          "end_date": "2026-12-09",
+          "id": 4,
+          "is_active": true,
+          "is_featured": false,
+          "start_date": "2026-12-02",
+          "store_id": 9,
+          "store_name": "PVR Cinemas",
+          "title": "20% off on Movie Tickets",
+          "updated_at": "2026-12-02T17:30:36.532641"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/offers/1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "offer": {
+        "created_at": "2026-12-02T16:49:33.991284",
+        "description": "End of season sale!!! starts from Dec 5 upto 50-60 %off",
+        "end_date": "2026-12-16",
+        "id": 1,
+        "is_active": true,
+        "is_featured": false,
+        "start_date": "2026-12-05",
+        "store_id": 5,
+        "store_name": "Nike",
+        "title": "offers in NIKE today",
+        "updated_at": "2026-12-02T16:49:33.991324"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/offers/featured?mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 2,
+      "offers": [
+        {
+          "created_at": "2026-12-02T17:30:36.522248",
+          "description": "Get 30% discount on all winter wear",
+          "end_date": "2027-01-01",
+          "id": 2,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 1,
+          "store_name": "Zara",
+          "title": "30% off on Winter Collection",
+          "updated_at": "2026-12-02T17:30:36.522254"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.529123",
+          "description": "Buy any 2 items and get 1 free",
+          "end_date": "2026-12-17",
+          "id": 3,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 5,
+          "store_name": "Nike",
+          "title": "Buy 2 Get 1 Free",
+          "updated_at": "2026-12-02T17:30:36.529131"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/events/?mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 2,
+      "events": [
+        {
+          "created_at": "2026-12-02T17:30:36.537858",
+          "description": "Live music performances by local artists",
+          "event_date": "2026-12-07T23:00:36.535801",
+          "id": 1,
+          "image_url": null,
+          "is_active": true,
+          "location": "Central Atrium, Floor 1",
+          "mall_id": 1,
+          "mall_name": "Elements Mall",
+          "name": "Weekend Music Festival",
+          "updated_at": "2026-12-02T17:30:36.537866"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.540586",
+          "description": "Fun activities and games for children",
+          "event_date": "2026-12-12T23:00:36.540038",
+          "id": 2,
+          "image_url": null,
+          "is_active": true,
+          "location": "Food Court Area, Floor 3",
+          "mall_id": 1,
+          "mall_name": "Elements Mall",
+          "name": "Kids Carnival",
+          "updated_at": "2026-12-02T17:30:36.540592"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/events/1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "event": {
+        "created_at": "2026-12-02T17:30:36.537858",
+        "description": "Live music performances by local artists",
+        "event_date": "2026-12-07T23:00:36.535801",
+        "id": 1,
+        "image_url": null,
+        "is_active": true,
+        "location": "Central Atrium, Floor 1",
+        "mall_id": 1,
+        "mall_name": "Elements Mall",
+        "name": "Weekend Music Festival",
+        "updated_at": "2026-12-02T17:30:36.537866"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/facilities/?mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 0,
+      "facilities": []
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/facilities/1",
+    "expected": "expected response",
+    "status": 404,
+    "ok": false,
+    "body": {
+      "error": "Facility not found"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/layout",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "FLOOR_CONNECTIONS": {
+        "1": {
+          "connectionPoint": {
+            "x": 700,
+            "y": 250
+          },
+          "down": "B1",
+          "up": "2"
+        },
+        "2": {
+          "connectionPoint": {
+            "x": 700,
+            "y": 250
+          },
+          "down": "1",
+          "up": "3"
+        },
+        "3": {
+          "connectionPoint": {
+            "x": 700,
+            "y": 250
+          },
+          "down": "2",
+          "up": "4"
+        },
+        "4": {
+          "connectionPoint": {
+            "x": 700,
+            "y": 250
+          },
+          "down": "3",
+          "up": null
+        },
+        "B1": {
+          "connectionPoint": {
+            "x": 700,
+            "y": 250
+          },
+          "down": null,
+          "up": "1"
+        }
+      },
+      "FLOOR_LAYOUTS": {
+        "1": {
+          "background": "#F9FAFB",
+          "corridors": [
+            {
+              "height": 60,
+              "width": 700,
+              "x": 50,
+              "y": 180
+            },
+            {
+              "height": 220,
+              "width": 60,
+              "x": 370,
+              "y": 240
+            }
+          ],
+          "height": 500,
+          "landmarks": [
+            {
+              "icon": "\ud83d\udeaa",
+              "name": "Main Entrance",
+              "type": "entrance",
+              "x": 400,
+              "y": 450
+            },
+            {
+              "icon": "\u2197\ufe0f",
+              "name": "Escalator to Floor 2",
+              "type": "escalator",
+              "x": 700,
+              "y": 250
+            },
+            {
+              "icon": "\ud83d\udebb",
+              "name": "Washroom",
+              "type": "facility",
+              "unit": "101",
+              "x": 80,
+              "y": 380
+            },
+            {
+              "icon": "\ud83c\udfe7",
+              "name": "ATM - HDFC",
+              "type": "facility",
+              "unit": "102",
+              "x": 200,
+              "y": 380
+            }
+          ],
+          "name": "Floor 1 - Fashion & Lifestyle",
+          "stores": [
+            {
+              "color": "#6366F1",
+              "height": 70,
+              "id": 1,
+              "name": "Zara",
+              "unit": "105",
+              "width": 100,
+              "x": 80,
+              "y": 80
+            },
+            {
+              "color": "#8B5CF6",
+              "height": 70,
+              "id": 2,
+              "name": "H&M",
+              "unit": "110",
+              "width": 100,
+              "x": 200,
+              "y": 80
+            },
+            {
+              "color": "#10B981",
+              "height": 70,
+              "id": 3,
+              "name": "Starbucks",
+              "unit": "115",
+              "width": 100,
+              "x": 320,
+              "y": 80
+            }
+          ],
+          "width": 800
+        },
+        "2": {
+          "background": "#F9FAFB",
+          "corridors": [
+            {
+              "height": 60,
+              "width": 700,
+              "x": 50,
+              "y": 180
+            },
+            {
+              "height": 180,
+              "width": 60,
+              "x": 650,
+              "y": 140
+            }
+          ],
+          "height": 500,
+          "landmarks": [
+            {
+              "icon": "\u2199\ufe0f",
+              "name": "Escalator from Floor 1",
+              "type": "escalator",
+              "x": 700,
+              "y": 250
+            },
+            {
+              "icon": "\u2197\ufe0f",
+              "name": "Escalator to Floor 3",
+              "type": "escalator",
+              "x": 700,
+              "y": 150
+            },
+            {
+              "icon": "\ud83d\udebb",
+              "name": "Washroom",
+              "type": "facility",
+              "unit": "201",
+              "x": 80,
+              "y": 380
+            }
+          ],
+          "name": "Floor 2 - Sports & Electronics",
+          "stores": [
+            {
+              "color": "#EF4444",
+              "height": 70,
+              "id": 4,
+              "name": "Adidas",
+              "unit": "205",
+              "width": 100,
+              "x": 80,
+              "y": 80
+            },
+            {
+              "color": "#F97316",
+              "height": 70,
+              "id": 5,
+              "name": "Nike",
+              "unit": "210",
+              "width": 100,
+              "x": 200,
+              "y": 80
+            },
+            {
+              "color": "#3B82F6",
+              "height": 70,
+              "id": 6,
+              "name": "Electronics Store",
+              "unit": "215",
+              "width": 120,
+              "x": 320,
+              "y": 80
+            }
+          ],
+          "width": 800
+        },
+        "3": {
+          "background": "#F9FAFB",
+          "corridors": [
+            {
+              "height": 60,
+              "width": 700,
+              "x": 50,
+              "y": 220
+            }
+          ],
+          "height": 500,
+          "landmarks": [
+            {
+              "icon": "\u2199\ufe0f",
+              "name": "Escalator from Floor 2",
+              "type": "escalator",
+              "x": 700,
+              "y": 250
+            },
+            {
+              "icon": "\u2197\ufe0f",
+              "name": "Escalator to Floor 4",
+              "type": "escalator",
+              "x": 700,
+              "y": 150
+            }
+          ],
+          "name": "Floor 3 - Food Court",
+          "stores": [
+            {
+              "color": "#FBBF24",
+              "height": 70,
+              "id": 7,
+              "name": "McDonald's",
+              "unit": "301",
+              "width": 100,
+              "x": 80,
+              "y": 80
+            },
+            {
+              "color": "#EF4444",
+              "height": 70,
+              "id": 8,
+              "name": "Pizza Hut",
+              "unit": "305",
+              "width": 100,
+              "x": 200,
+              "y": 80
+            },
+            {
+              "color": "#F97316",
+              "height": 120,
+              "id": 9,
+              "name": "Food Court",
+              "unit": "300",
+              "width": 200,
+              "x": 350,
+              "y": 80
+            }
+          ],
+          "width": 800
+        },
+        "4": {
+          "background": "#F9FAFB",
+          "corridors": [
+            {
+              "height": 60,
+              "width": 700,
+              "x": 50,
+              "y": 200
+            }
+          ],
+          "height": 500,
+          "landmarks": [
+            {
+              "icon": "\u2199\ufe0f",
+              "name": "Escalator from Floor 3",
+              "type": "escalator",
+              "x": 700,
+              "y": 250
+            }
+          ],
+          "name": "Floor 4 - Entertainment",
+          "stores": [
+            {
+              "color": "#7C3AED",
+              "height": 120,
+              "id": 10,
+              "name": "PVR Cinemas",
+              "unit": "401",
+              "width": 250,
+              "x": 100,
+              "y": 60
+            },
+            {
+              "color": "#EC4899",
+              "height": 100,
+              "id": 11,
+              "name": "Gaming Zone",
+              "unit": "410",
+              "width": 150,
+              "x": 400,
+              "y": 60
+            }
+          ],
+          "width": 800
+        },
+        "B1": {
+          "background": "#E5E7EB",
+          "corridors": [
+            {
+              "height": 60,
+              "width": 700,
+              "x": 50,
+              "y": 220
+            }
+          ],
+          "height": 500,
+          "landmarks": [
+            {
+              "icon": "\ud83c\udd7f\ufe0f",
+              "name": "Parking Area",
+              "type": "parking",
+              "unit": "P1",
+              "x": 400,
+              "y": 250
+            },
+            {
+              "icon": "\ud83d\uded7",
+              "name": "Elevator to Floor 1",
+              "type": "elevator",
+              "x": 700,
+              "y": 250
+            }
+          ],
+          "name": "Basement - Parking",
+          "stores": [],
+          "width": 800
+        }
+      },
+      "STARTING_POINTS": [
+        {
+          "floor": "1",
+          "icon": "\ud83d\udeaa",
+          "id": "main_entrance",
+          "name": "Main Entrance",
+          "x": 400,
+          "y": 450
+        },
+        {
+          "floor": "B1",
+          "icon": "\ud83c\udd7f\ufe0f",
+          "id": "parking",
+          "name": "Parking Area (B1)",
+          "x": 400,
+          "y": 250
+        },
+        {
+          "floor": "3",
+          "icon": "\ud83c\udf54",
+          "id": "food_court",
+          "name": "Food Court (Floor 3)",
+          "x": 400,
+          "y": 140
+        },
+        {
+          "floor": "1",
+          "icon": "\u2197\ufe0f",
+          "id": "escalator_f1",
+          "name": "Escalator - Floor 1",
+          "x": 700,
+          "y": 250
+        },
+        {
+          "floor": "2",
+          "icon": "\u2195\ufe0f",
+          "id": "escalator_f2",
+          "name": "Escalator - Floor 2",
+          "x": 700,
+          "y": 250
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/?from=Main%20Entrance&to=Zara",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "route": {
+        "estimatedTime": 12,
+        "floors": [
+          {
+            "floor": "1",
+            "path": [
+              {
+                "x": 400.0,
+                "y": 450.0
+              },
+              {
+                "x": 400.0,
+                "y": 210.0
+              },
+              {
+                "x": 130.0,
+                "y": 210.0
+              },
+              {
+                "x": 130.0,
+                "y": 150.0
+              }
+            ]
+          }
+        ],
+        "from": {
+          "floor": "1",
+          "name": "Main Entrance"
+        },
+        "nodes_explored": 9,
+        "steps": [
+          "Start from Main Entrance",
+          "Walk to Zara"
+        ],
+        "to": {
+          "floor": "1",
+          "name": "Zara"
+        },
+        "totalDistance": 570
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/?from=Main%20Entrance&to=NonExistent",
+    "expected": "expected response",
+    "status": 404,
+    "ok": false,
+    "body": {
+      "error": "Route not found",
+      "message": "No route available from Main Entrance to NonExistent"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/nearby?floor=1&mall_id=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 3,
+      "facilities": [],
+      "floor": "1",
+      "stores": [
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317719",
+          "description": "Affordable fashion for all",
+          "floor": "1",
+          "id": 2,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "H&M",
+          "status": "open",
+          "unit": "110",
+          "updated_at": "2026-12-02T14:09:01.317721"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317722",
+          "description": "Premium coffee and beverages",
+          "floor": "1",
+          "id": 3,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Starbucks",
+          "status": "open",
+          "unit": "115",
+          "updated_at": "2026-12-02T14:09:01.317724"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/map/1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "floors": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "mall_id": 1,
+      "message": "Specify floor parameter to get detailed map"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/navigation/map/1?floor=1",
+    "expected": "expected response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "facilities": [],
+      "floor": "1",
+      "mall_id": 1,
+      "stores": [
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317719",
+          "description": "Affordable fashion for all",
+          "floor": "1",
+          "id": 2,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "H&M",
+          "status": "open",
+          "unit": "110",
+          "updated_at": "2026-12-02T14:09:01.317721"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317722",
+          "description": "Premium coffee and beverages",
+          "floor": "1",
+          "id": 3,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Starbucks",
+          "status": "open",
+          "unit": "115",
+          "updated_at": "2026-12-02T14:09:01.317724"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/feedback/",
+    "expected": "submit feedback",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/feedback/stats",
+    "expected": "admin-only stats",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/feedback/all",
+    "expected": "admin-only list",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/analytics/overview",
+    "expected": "legacy analytics",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/analytics/popular-stores",
+    "expected": "legacy analytics",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/analytics/chatbot-usage",
+    "expected": "legacy analytics",
+    "status": 404,
+    "ok": false,
+    "body": "<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n<h1>Not Found</h1>\n<p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>\n",
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/chat/",
+    "expected": "AI response + suggestions",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "intent": "conversational",
+      "response": "Hello! \ud83d\udc4b I would be happy to help you find ADIDAS. \n\nHere's where you can find that store:\n\n\u2022 \ud83d\udccd ADIDAS - Floor 2, Unit 205 - Sports section\n\nNeed directions? Just ask!",
+      "suggestions": [
+        "What are their timings?",
+        "Show me current offers",
+        "How do I get there?"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/chat/ (no session_id)",
+    "expected": "handle missing session_id",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "intent": "conversational",
+      "response": "Here's where you can find that store:\n\n\u2022 \ud83d\udccd ZARA - Floor 1, Unit 105 (Fashion)\n\nNeed directions? Just ask!",
+      "suggestions": [
+        "What are their timings?",
+        "Show me current offers",
+        "How do I get there?"
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/chat/history",
+    "expected": "200 messages",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 2,
+      "messages": [
+        {
+          "id": 47,
+          "intent": "navigation",
+          "message": "Where is Adidas located?",
+          "role": "user",
+          "session_id": 24,
+          "timestamp": "2026-12-02T17:56:30.587925"
+        },
+        {
+          "id": 48,
+          "intent": "gemini_powered",
+          "message": "Hello! \ud83d\udc4b I would be happy to help you find ADIDAS. \n\nHere's where you can find that store:\n\n\u2022 \ud83d\udccd ADIDAS - Floor 2, Unit 205 - Sports section\n\nNeed directions? Just ask!",
+          "role": "bot",
+          "session_id": 24,
+          "timestamp": "2026-12-02T17:56:32.604033"
+        }
+      ]
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/chat/clear",
+    "expected": "200 cleared",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Chat history cleared"
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/tracking/session",
+    "expected": "201 session token",
+    "status": 201,
+    "ok": true,
+    "body": {
+      "mall_id": 1,
+      "session_id": "qIjEkc0-cjIP4wCDlJD9sMeH2kS-Cr7HPoGdMP4dvhw"
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/tracking/event",
+    "expected": "201 event recorded",
+    "status": 201,
+    "ok": true,
+    "body": {
+      "event_id": 53
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/tracking/session/end",
+    "expected": "200 session ended",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Visitor session ended"
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "daily_sessions": [
+        {
+          "count": 24,
+          "date": "2026-12-02"
+        }
+      ],
+      "recent_sessions": [
+        {
+          "created_at": "2026-12-02T17:56:30.578307",
+          "id": 24,
+          "mall_id": 1,
+          "session_id": "audit_chat_14f3f264",
+          "updated_at": "2026-12-02T17:56:30",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:46.803248",
+          "id": 23,
+          "mall_id": 1,
+          "session_id": "session_1796233425367_nzejm5afy",
+          "updated_at": "2026-12-02T17:43:46",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:45.189284",
+          "id": 22,
+          "mall_id": 1,
+          "session_id": "session_1796233421509_rzed0jn1z",
+          "updated_at": "2026-12-02T17:43:45",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:38.082913",
+          "id": 21,
+          "mall_id": 1,
+          "session_id": "session_1796233415749_oicrh87xb",
+          "updated_at": "2026-12-02T17:43:38",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:34.361317",
+          "id": 20,
+          "mall_id": 1,
+          "session_id": "session_1796233398845_grr2kejxy",
+          "updated_at": "2026-12-02T17:43:34",
+          "user_id": null
+        }
+      ],
+      "stats": {
+        "active_offers": 4,
+        "total_events": 2,
+        "total_feedback": 0,
+        "total_messages": 46,
+        "total_sessions": 24,
+        "total_stores": 9,
+        "total_users": 2
+      },
+      "stores_by_category": [
+        {
+          "category": "Electronics",
+          "count": 1
+        },
+        {
+          "category": "Entertainment",
+          "count": 1
+        },
+        {
+          "category": "Fashion",
+          "count": 2
+        },
+        {
+          "category": "Food & Beverages",
+          "count": 3
+        },
+        {
+          "category": "Sports",
+          "count": 2
+        }
+      ]
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/stats/live",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "active_sessions": 11,
+      "recent_messages": 22,
+      "timestamp": "2026-12-02T17:56:34.068119",
+      "today_messages": 46,
+      "today_sessions": 24
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/overview",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "ai_queries": 23,
+      "navigation_requests": 14,
+      "offer_clicks": 0,
+      "offer_views": 0,
+      "recommendation_clicks": 1,
+      "recommendation_views": 12,
+      "store_searches": 0,
+      "store_views": 3,
+      "total_events": 53,
+      "total_sessions": 4,
+      "unique_visitors": 3
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/visitors",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "average_session_duration": 0.1,
+      "daily_visitor_trend": [
+        {
+          "date": "2026-12-02",
+          "sessions": 4,
+          "unique_visitors": 3
+        }
+      ],
+      "hourly_activity": [
+        {
+          "hour": 0,
+          "sessions": 0
+        },
+        {
+          "hour": 1,
+          "sessions": 0
+        },
+        {
+          "hour": 2,
+          "sessions": 0
+        },
+        {
+          "hour": 3,
+          "sessions": 0
+        },
+        {
+          "hour": 4,
+          "sessions": 0
+        },
+        {
+          "hour": 5,
+          "sessions": 0
+        },
+        {
+          "hour": 6,
+          "sessions": 0
+        },
+        {
+          "hour": 7,
+          "sessions": 0
+        },
+        {
+          "hour": 8,
+          "sessions": 0
+        },
+        {
+          "hour": 9,
+          "sessions": 0
+        },
+        {
+          "hour": 10,
+          "sessions": 0
+        },
+        {
+          "hour": 11,
+          "sessions": 0
+        },
+        {
+          "hour": 12,
+          "sessions": 0
+        },
+        {
+          "hour": 13,
+          "sessions": 0
+        },
+        {
+          "hour": 14,
+          "sessions": 2
+        },
+        {
+          "hour": 15,
+          "sessions": 0
+        },
+        {
+          "hour": 16,
+          "sessions": 0
+        },
+        {
+          "hour": 17,
+          "sessions": 2
+        },
+        {
+          "hour": 18,
+          "sessions": 0
+        },
+        {
+          "hour": 19,
+          "sessions": 0
+        },
+        {
+          "hour": 20,
+          "sessions": 0
+        },
+        {
+          "hour": 21,
+          "sessions": 0
+        },
+        {
+          "hour": 22,
+          "sessions": 0
+        },
+        {
+          "hour": 23,
+          "sessions": 0
+        }
+      ],
+      "new_sessions": 3,
+      "returning_visitors": 0,
+      "total_sessions": 4,
+      "unique_visitors": 3
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/categories",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": [
+      {
+        "active_stores": 1,
+        "category": "Entertainment",
+        "category_id": 4,
+        "demand_score": 1.6,
+        "search_count": 0,
+        "store_views": 2,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 2,
+        "category": "Fashion",
+        "category_id": 1,
+        "demand_score": 0.8,
+        "search_count": 0,
+        "store_views": 1,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 0,
+        "category": "Beauty",
+        "category_id": 5,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 1,
+        "category": "Electronics",
+        "category_id": 3,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 3,
+        "category": "Food & Beverages",
+        "category_id": 2,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 0,
+        "category": "Home & Lifestyle",
+        "category_id": 7,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 0,
+        "category": "Kids",
+        "category_id": 8,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "active_stores": 2,
+        "category": "Sports",
+        "category_id": 6,
+        "demand_score": 0.0,
+        "search_count": 0,
+        "store_views": 0,
+        "unique_visitors": 0
+      }
+    ],
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/stores",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": [
+      {
+        "category": "Sports",
+        "engagement_score": 14.0,
+        "navigation_requests": 7,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 4,
+        "store_name": "Adidas",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Electronics",
+        "engagement_score": 14.0,
+        "navigation_requests": 7,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 6,
+        "store_name": "Croma Electronics",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Entertainment",
+        "engagement_score": 2.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 9,
+        "store_name": "PVR Cinemas",
+        "store_views": 2,
+        "unique_visitors": 1
+      },
+      {
+        "category": "Fashion",
+        "engagement_score": 1.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 1,
+        "store_name": "Zara",
+        "store_views": 1,
+        "unique_visitors": 1
+      },
+      {
+        "category": "Fashion",
+        "engagement_score": 0.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 2,
+        "store_name": "H&M",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Food & Beverages",
+        "engagement_score": 0.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 3,
+        "store_name": "Starbucks",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Sports",
+        "engagement_score": 0.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 5,
+        "store_name": "Nike",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Food & Beverages",
+        "engagement_score": 0.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 7,
+        "store_name": "McDonald's",
+        "store_views": 0,
+        "unique_visitors": 0
+      },
+      {
+        "category": "Food & Beverages",
+        "engagement_score": 0.0,
+        "navigation_requests": 0,
+        "offer_interactions": 0,
+        "recommendation_interactions": 0,
+        "searches": 0,
+        "store_id": 8,
+        "store_name": "Pizza Hut",
+        "store_views": 0,
+        "unique_visitors": 0
+      }
+    ],
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/offers",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": [
+      {
+        "clicks": 0,
+        "ctr": 0.0,
+        "offer_id": 1,
+        "store_name": "Nike",
+        "title": "offers in NIKE today",
+        "unique_visitors": 0,
+        "views": 0
+      },
+      {
+        "clicks": 0,
+        "ctr": 0.0,
+        "offer_id": 2,
+        "store_name": "Zara",
+        "title": "30% off on Winter Collection",
+        "unique_visitors": 0,
+        "views": 0
+      },
+      {
+        "clicks": 0,
+        "ctr": 0.0,
+        "offer_id": 3,
+        "store_name": "Nike",
+        "title": "Buy 2 Get 1 Free",
+        "unique_visitors": 0,
+        "views": 0
+      },
+      {
+        "clicks": 0,
+        "ctr": 0.0,
+        "offer_id": 4,
+        "store_name": "PVR Cinemas",
+        "title": "20% off on Movie Tickets",
+        "unique_visitors": 0,
+        "views": 0
+      }
+    ],
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/navigation",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "popular_destinations": [
+        {
+          "category": "Sports",
+          "navigation_requests": 7,
+          "store_id": 4,
+          "store_name": "Adidas"
+        },
+        {
+          "category": "Electronics",
+          "navigation_requests": 7,
+          "store_id": 6,
+          "store_name": "Croma Electronics"
+        }
+      ],
+      "total_navigation_requests": 14
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/ai-queries",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "popular_questions": [
+        {
+          "count": 9,
+          "query": "what offers are available today?"
+        },
+        {
+          "count": 7,
+          "query": "what are the mall timings?"
+        },
+        {
+          "count": 6,
+          "query": "where is adidas located?"
+        },
+        {
+          "count": 1,
+          "query": "upcoming events"
+        }
+      ],
+      "query_volume_by_day": [
+        {
+          "count": 23,
+          "date": "2026-12-02"
+        }
+      ],
+      "query_volume_by_hour": [
+        {
+          "count": 0,
+          "hour": 0
+        },
+        {
+          "count": 0,
+          "hour": 1
+        },
+        {
+          "count": 0,
+          "hour": 2
+        },
+        {
+          "count": 0,
+          "hour": 3
+        },
+        {
+          "count": 0,
+          "hour": 4
+        },
+        {
+          "count": 0,
+          "hour": 5
+        },
+        {
+          "count": 0,
+          "hour": 6
+        },
+        {
+          "count": 0,
+          "hour": 7
+        },
+        {
+          "count": 0,
+          "hour": 8
+        },
+        {
+          "count": 0,
+          "hour": 9
+        },
+        {
+          "count": 0,
+          "hour": 10
+        },
+        {
+          "count": 0,
+          "hour": 11
+        },
+        {
+          "count": 0,
+          "hour": 12
+        },
+        {
+          "count": 0,
+          "hour": 13
+        },
+        {
+          "count": 3,
+          "hour": 14
+        },
+        {
+          "count": 3,
+          "hour": 15
+        },
+        {
+          "count": 6,
+          "hour": 16
+        },
+        {
+          "count": 11,
+          "hour": 17
+        },
+        {
+          "count": 0,
+          "hour": 18
+        },
+        {
+          "count": 0,
+          "hour": 19
+        },
+        {
+          "count": 0,
+          "hour": 20
+        },
+        {
+          "count": 0,
+          "hour": 21
+        },
+        {
+          "count": 0,
+          "hour": 22
+        },
+        {
+          "count": 0,
+          "hour": 23
+        }
+      ],
+      "total_ai_queries": 23,
+      "unique_visitors": 3
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/conversations",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "coverage": {
+        "analysis_truncated": false,
+        "analyzed_user_messages": 23,
+        "mall_id": 1,
+        "raw_message_text_returned": false,
+        "source": "persisted chatbot messages",
+        "total_user_messages": 23
+      },
+      "daily_queries": [
+        {
+          "count": 0,
+          "date": "2026-11-02"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-03"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-04"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-05"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-06"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-07"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-08"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-09"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-10"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-11"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-12"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-13"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-14"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-15"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-16"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-17"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-18"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-19"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-20"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-21"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-22"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-23"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-24"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-25"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-26"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-27"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-28"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-29"
+        },
+        {
+          "count": 0,
+          "date": "2026-11-30"
+        },
+        {
+          "count": 0,
+          "date": "2026-12-01"
+        },
+        {
+          "count": 23,
+          "date": "2026-12-02"
+        }
+      ],
+      "forecast": {
+        "active_days": 1,
+        "available": false,
+        "data_points": 23,
+        "expected_queries_next_7_days": null,
+        "forecast_days": 7,
+        "message": "Not enough conversation history. A forecast requires at least 14 calendar days, 14 customer questions, and activity on 5 days.",
+        "method": "14-day observed daily-average baseline",
+        "training_days": 14
+      },
+      "hourly_queries": [
+        {
+          "count": 0,
+          "hour": 0
+        },
+        {
+          "count": 0,
+          "hour": 1
+        },
+        {
+          "count": 0,
+          "hour": 2
+        },
+        {
+          "count": 0,
+          "hour": 3
+        },
+        {
+          "count": 0,
+          "hour": 4
+        },
+        {
+          "count": 0,
+          "hour": 5
+        },
+        {
+          "count": 0,
+          "hour": 6
+        },
+        {
+          "count": 0,
+          "hour": 7
+        },
+        {
+          "count": 0,
+          "hour": 8
+        },
+        {
+          "count": 0,
+          "hour": 9
+        },
+        {
+          "count": 0,
+          "hour": 10
+        },
+        {
+          "count": 0,
+          "hour": 11
+        },
+        {
+          "count": 0,
+          "hour": 12
+        },
+        {
+          "count": 0,
+          "hour": 13
+        },
+        {
+          "count": 3,
+          "hour": 14
+        },
+        {
+          "count": 3,
+          "hour": 15
+        },
+        {
+          "count": 6,
+          "hour": 16
+        },
+        {
+          "count": 11,
+          "hour": 17
+        },
+        {
+          "count": 0,
+          "hour": 18
+        },
+        {
+          "count": 0,
+          "hour": 19
+        },
+        {
+          "count": 0,
+          "hour": 20
+        },
+        {
+          "count": 0,
+          "hour": 21
+        },
+        {
+          "count": 0,
+          "hour": 22
+        },
+        {
+          "count": 0,
+          "hour": 23
+        }
+      ],
+      "intent_distribution": [
+        {
+          "count": 9,
+          "intent": "offers"
+        },
+        {
+          "count": 7,
+          "intent": "other"
+        },
+        {
+          "count": 6,
+          "intent": "navigation"
+        },
+        {
+          "count": 1,
+          "intent": "events"
+        }
+      ],
+      "period": {
+        "end": "2026-12-02T23:26:34.478536",
+        "start": "2026-11-02T23:26:34.478536"
+      },
+      "summary": {
+        "assistant_responses": 23,
+        "average_queries_per_conversation": 1.05,
+        "conversations": 22,
+        "fallback_rate_percent": 13.04,
+        "fallback_responses": 3,
+        "user_queries": 23
+      },
+      "top_terms": [
+        {
+          "count": 9,
+          "term": "offers"
+        },
+        {
+          "count": 6,
+          "term": "adidas"
+        }
+      ]
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/recommendations",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "ctr": 0.0,
+      "performance_by_type": [
+        {
+          "clicks": 0,
+          "ctr": 0.0,
+          "recommendation_type": "unknown",
+          "views": 12
+        }
+      ],
+      "total_clicks": 0,
+      "total_views": 12
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/demand",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": [
+      {
+        "category": "Entertainment",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 1,
+          "search_count": 0,
+          "store_views": 2,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Fashion",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 2,
+          "search_count": 0,
+          "store_views": 1,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Beauty",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 0,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Electronics",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 1,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Food & Beverages",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 3,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Home & Lifestyle",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 0,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Kids",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 0,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      },
+      {
+        "category": "Sports",
+        "confidence": 0.3,
+        "evidence": {
+          "active_stores": 2,
+          "search_count": 0,
+          "store_views": 0,
+          "unique_visitors": 0
+        },
+        "signal": "low_demand"
+      }
+    ],
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/insights",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "insights": []
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/analytics/segments",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "segments": []
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "current_page": 1,
+      "pages": 1,
+      "stats": {
+        "active_accounts": 2,
+        "blocked_accounts": 0,
+        "currently_logged_in": 1,
+        "total_users": 2
+      },
+      "total": 2,
+      "users": [
+        {
+          "account_status": "active",
+          "created_at": "2026-12-02T17:56:29.365551",
+          "email": "audit_14f3f264@example.com",
+          "id": 2,
+          "is_active": true,
+          "is_logged_in": true,
+          "last_login": "2026-12-02T17:56:29.974048",
+          "name": "Audit User Updated"
+        },
+        {
+          "account_status": "active",
+          "created_at": "2026-12-02T15:16:29.636430",
+          "email": "KANTHRSHASHI@GMAIL.COM",
+          "id": 1,
+          "is_active": true,
+          "is_logged_in": false,
+          "last_login": "2026-12-02T17:00:53.136098",
+          "name": "SHASHIKANTH R"
+        }
+      ]
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/chats",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "current_page": 1,
+      "pages": 2,
+      "sessions": [
+        {
+          "created_at": "2026-12-02T17:56:30.578307",
+          "id": 24,
+          "last_message": null,
+          "mall_id": 1,
+          "message_count": 0,
+          "session_id": "audit_chat_14f3f264",
+          "updated_at": "2026-12-02T17:56:30",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:46.803248",
+          "id": 23,
+          "last_message": "Hey there! \ud83d\udc4b Elements Mall is open every day to welcome you! Here are our operating hours:\n\n\u2022 \ud83d\udd52 GENE",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796233425367_nzejm5afy",
+          "updated_at": "2026-12-02T17:43:46",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:45.189284",
+          "id": 22,
+          "last_message": "Hello there! \ud83d\udc4b Elements Mall in Bangalore is open every day from 10:00 AM to 10:00 PM. \n\nWhether you",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796233421509_rzed0jn1z",
+          "updated_at": "2026-12-02T17:43:45",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:38.082913",
+          "id": 21,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off Winter Collection - Floor 1, Uni",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796233415749_oicrh87xb",
+          "updated_at": "2026-12-02T17:43:38",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:43:34.361317",
+          "id": 20,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off on Winter Collection - Floor 1, ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796233398845_grr2kejxy",
+          "updated_at": "2026-12-02T17:43:34",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:41:34.908450",
+          "id": 19,
+          "last_message": "Hello there! \ud83d\udc4b I would be happy to help you find ADIDAS today.\n\nHere's where you can find that store",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796233220745_za4t9gef0",
+          "updated_at": "2026-12-02T17:41:34",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:34:02.300487",
+          "id": 18,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off on Winter Collection - Floor 1, ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796232841865_7ym650zyy",
+          "updated_at": "2026-12-02T17:34:02",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:34:01.072845",
+          "id": 16,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off on Winter Collection - Floor 1, ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796232840385_e8h6ecs4z",
+          "updated_at": "2026-12-02T17:34:01",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:34:01.681376",
+          "id": 17,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off on Winter Collection - Floor 1, ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796232841266_baibdsl87",
+          "updated_at": "2026-12-02T17:34:01",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:34:00.072176",
+          "id": 15,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off Winter Collection - Floor 1, Uni",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796232839147_o73h2k85r",
+          "updated_at": "2026-12-02T17:34:00",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:33:58.929407",
+          "id": 14,
+          "last_message": "Hey there! \ud83d\udc4b Here are today's exciting offers:\n\n\u2022 \ud83d\udecd\ufe0f ZARA - 30% off on Winter Collection - Floor 1, ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796232766819_8udpp6okc",
+          "updated_at": "2026-12-02T17:33:58",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T17:01:12.329864",
+          "id": 13,
+          "last_message": "Hello there! \ud83d\udc4b I would be happy to help you find ADIDAS.\n\nHere's where you can find that store:\n\n\u2022 \ud83d\udccd",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796230862284_lwec5xjwo",
+          "updated_at": "2026-12-02T17:01:12",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:41.330032",
+          "id": 12,
+          "last_message": "Hello there! \ud83d\udc4b Elements Mall in Bangalore is open every day to welcome you! \n\nHere are our standard ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229941059_4zqu4a5mg",
+          "updated_at": "2026-12-02T16:45:41",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:40.199633",
+          "id": 10,
+          "last_message": "Hello there! \ud83d\udc4b I would be happy to help you with the mall timings. Elements Mall is open every day f",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229939898_9nzn0knrm",
+          "updated_at": "2026-12-02T16:45:40",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:40.754726",
+          "id": 11,
+          "last_message": "Hello there! \ud83d\udc4b Elements Mall in Bangalore is open every day of the week to welcome you for shopping,",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229940425_5tg3dcioy",
+          "updated_at": "2026-12-02T16:45:40",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:39.559707",
+          "id": 9,
+          "last_message": "Hello there! \ud83d\udc4b Elements Mall in Bangalore is open every day of the week to welcome you!\n\nHere are ou",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229938751_6guqi3l0l",
+          "updated_at": "2026-12-02T16:45:39",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:38.497467",
+          "id": 8,
+          "last_message": "Hello! \ud83d\udc4b Elements Mall in Bangalore is open every day to serve you! \n\nHere are our regular mall timi",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229938259_shcbu57kl",
+          "updated_at": "2026-12-02T16:45:38",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T16:45:35.649957",
+          "id": 7,
+          "last_message": "Hello there! \ud83d\udc4b I would be happy to help you find ADIDAS today.\n\nHere's where you can find that store",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796229931531_rrv5d2p5l",
+          "updated_at": "2026-12-02T16:45:35",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T15:16:43.424509",
+          "id": 6,
+          "last_message": "Hello! \ud83d\udc4b I would be happy to help you find ADIDAS today. \n\nHere's where you can find that store:\n\n\u2022 ",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796224600550_x4tiqmrse",
+          "updated_at": "2026-12-02T15:16:43",
+          "user_id": null
+        },
+        {
+          "created_at": "2026-12-02T15:16:39.507769",
+          "id": 5,
+          "last_message": "Hello there! \ud83d\udc4b I would be happy to help you find ADIDAS today.\n\nHere's where you can find that store",
+          "mall_id": 1,
+          "message_count": 2,
+          "session_id": "session_1796224596085_6zl7839se",
+          "updated_at": "2026-12-02T15:16:39",
+          "user_id": null
+        }
+      ],
+      "total": 24
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/chats/popular-questions",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "popular_keywords": [
+        {
+          "count": 9,
+          "word": "offers"
+        },
+        {
+          "count": 6,
+          "word": "adidas"
+        }
+      ],
+      "total_questions": 23
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/feedback",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "current_page": 1,
+      "feedback": [],
+      "pages": 0,
+      "total": 0
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/facilities",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "facilities": [],
+      "total": 0
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/audit-logs",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "current_page": 1,
+      "logs": [
+        {
+          "action": "create",
+          "admin_email": "admin@mallbuddy.com",
+          "admin_id": 1,
+          "details": {
+            "title": "offers in NIKE today"
+          },
+          "entity_id": 1,
+          "entity_type": "offer",
+          "id": 1,
+          "timestamp": "2026-12-02T16:49:34.005386"
+        }
+      ],
+      "pages": 1,
+      "total": 1
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/stores",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 9,
+      "stores": [
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317714",
+          "description": "International fashion brand",
+          "floor": "1",
+          "id": 1,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Zara",
+          "status": "open",
+          "unit": "105",
+          "updated_at": "2026-12-02T14:09:01.317718"
+        },
+        {
+          "category_id": 1,
+          "category_name": "Fashion",
+          "created_at": "2026-12-02T14:09:01.317719",
+          "description": "Affordable fashion for all",
+          "floor": "1",
+          "id": 2,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "H&M",
+          "status": "open",
+          "unit": "110",
+          "updated_at": "2026-12-02T14:09:01.317721"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317722",
+          "description": "Premium coffee and beverages",
+          "floor": "1",
+          "id": 3,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Starbucks",
+          "status": "open",
+          "unit": "115",
+          "updated_at": "2026-12-02T14:09:01.317724"
+        },
+        {
+          "category_id": 6,
+          "category_name": "Sports",
+          "created_at": "2026-12-02T14:09:01.317725",
+          "description": "Sports apparel and shoes",
+          "floor": "2",
+          "id": 4,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Adidas",
+          "status": "open",
+          "unit": "205",
+          "updated_at": "2026-12-02T14:09:01.317726"
+        },
+        {
+          "category_id": 6,
+          "category_name": "Sports",
+          "created_at": "2026-12-02T14:09:01.317728",
+          "description": "Athletic footwear and apparel",
+          "floor": "2",
+          "id": 5,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Nike",
+          "status": "open",
+          "unit": "210",
+          "updated_at": "2026-12-02T14:09:01.317729"
+        },
+        {
+          "category_id": 3,
+          "category_name": "Electronics",
+          "created_at": "2026-12-02T14:09:01.317731",
+          "description": "Electronics and gadgets store",
+          "floor": "2",
+          "id": 6,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Croma Electronics",
+          "status": "open",
+          "unit": "215",
+          "updated_at": "2026-12-02T14:09:01.317732"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317733",
+          "description": "Fast food restaurant",
+          "floor": "3",
+          "id": 7,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "McDonald's",
+          "status": "open",
+          "unit": "301",
+          "updated_at": "2026-12-02T14:09:01.317735"
+        },
+        {
+          "category_id": 2,
+          "category_name": "Food & Beverages",
+          "created_at": "2026-12-02T14:09:01.317736",
+          "description": "Pizza and Italian cuisine",
+          "floor": "3",
+          "id": 8,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "Pizza Hut",
+          "status": "open",
+          "unit": "305",
+          "updated_at": "2026-12-02T14:09:01.317737"
+        },
+        {
+          "category_id": 4,
+          "category_name": "Entertainment",
+          "created_at": "2026-12-02T14:09:01.317739",
+          "description": "Multiplex cinema with IMAX",
+          "floor": "4",
+          "id": 9,
+          "logo_url": null,
+          "mall_id": 1,
+          "name": "PVR Cinemas",
+          "status": "open",
+          "unit": "401",
+          "updated_at": "2026-12-02T14:09:01.317740"
+        }
+      ]
+    },
+    "note": "unauth=200, cust=200"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/offers",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 4,
+      "offers": [
+        {
+          "created_at": "2026-12-02T16:49:33.991284",
+          "description": "End of season sale!!! starts from Dec 5 upto 50-60 %off",
+          "end_date": "2026-12-16",
+          "id": 1,
+          "is_active": true,
+          "is_featured": false,
+          "start_date": "2026-12-05",
+          "store_id": 5,
+          "store_name": "Nike",
+          "title": "offers in NIKE today",
+          "updated_at": "2026-12-02T16:49:33.991324"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.522248",
+          "description": "Get 30% discount on all winter wear",
+          "end_date": "2027-01-01",
+          "id": 2,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 1,
+          "store_name": "Zara",
+          "title": "30% off on Winter Collection",
+          "updated_at": "2026-12-02T17:30:36.522254"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.529123",
+          "description": "Buy any 2 items and get 1 free",
+          "end_date": "2026-12-17",
+          "id": 3,
+          "is_active": true,
+          "is_featured": true,
+          "start_date": "2026-12-02",
+          "store_id": 5,
+          "store_name": "Nike",
+          "title": "Buy 2 Get 1 Free",
+          "updated_at": "2026-12-02T17:30:36.529131"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.532637",
+          "description": "Book tickets online and get 20% discount",
+          "end_date": "2026-12-09",
+          "id": 4,
+          "is_active": true,
+          "is_featured": false,
+          "start_date": "2026-12-02",
+          "store_id": 9,
+          "store_name": "PVR Cinemas",
+          "title": "20% off on Movie Tickets",
+          "updated_at": "2026-12-02T17:30:36.532641"
+        }
+      ]
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/events",
+    "expected": "401 unauth / 403 cust / 200 admin",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "count": 2,
+      "events": [
+        {
+          "created_at": "2026-12-02T17:30:36.537858",
+          "description": "Live music performances by local artists",
+          "event_date": "2026-12-07T23:00:36.535801",
+          "id": 1,
+          "image_url": null,
+          "is_active": true,
+          "location": "Central Atrium, Floor 1",
+          "mall_id": 1,
+          "mall_name": "Elements Mall",
+          "name": "Weekend Music Festival",
+          "updated_at": "2026-12-02T17:30:36.537866"
+        },
+        {
+          "created_at": "2026-12-02T17:30:36.540586",
+          "description": "Fun activities and games for children",
+          "event_date": "2026-12-12T23:00:36.540038",
+          "id": 2,
+          "image_url": null,
+          "is_active": true,
+          "location": "Food Court Area, Floor 3",
+          "mall_id": 1,
+          "mall_name": "Elements Mall",
+          "name": "Kids Carnival",
+          "updated_at": "2026-12-02T17:30:36.540592"
+        }
+      ]
+    },
+    "note": "unauth=401, cust=403"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/ai/chat",
+    "expected": "200 LangGraph AI response",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "answer": "Error calling Gemini AI. Evidence collected is returned below.",
+      "confidence": "low",
+      "evidence": [],
+      "tools_used": []
+    },
+    "note": ""
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/2 (block)",
+    "expected": "200 blocked",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Customer account block successful",
+      "user": {
+        "account_status": "blocked",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": false,
+        "name": "Audit User Updated"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/profile (while blocked)",
+    "expected": "401 revoked",
+    "status": 401,
+    "ok": false,
+    "body": {},
+    "note": ""
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/2 (unblock)",
+    "expected": "200 unblocked",
+    "status": 200,
+    "ok": true,
+    "body": {
+      "message": "Customer account unblock successful",
+      "user": {
+        "account_status": "active",
+        "email": "audit_14f3f264@example.com",
+        "id": 2,
+        "is_active": true,
+        "name": "Audit User Updated"
+      }
+    },
+    "note": ""
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/logout",
+    "expected": "200 logged out",
+    "status": 401,
+    "ok": false,
+    "body": {
+      "msg": "Token has been revoked"
+    },
+    "note": ""
+  }
+]

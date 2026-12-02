@@ -59,3 +59,29 @@ class Admin(db.Model):
             'created_at': self.created_at.isoformat(),
             'is_active': self.is_active
         }
+
+
+class CustomerSession(db.Model):
+    """A tracked customer access-token session."""
+    __tablename__ = 'customer_sessions'
+
+    id = db.Column(db.Integer, primary_key=True)
+    token_jti = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    last_seen_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    revoked_at = db.Column(db.DateTime)
+
+
+class AccountRestriction(db.Model):
+    """The current administrative restriction applied to a customer account."""
+    __tablename__ = 'account_restrictions'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True)
+    status = db.Column(db.String(20), nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)

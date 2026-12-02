@@ -1,10 +1,11 @@
 import pytest
 import json
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 from flask_jwt_extended import create_access_token
 from app import create_app, db
 from app.config import TestingConfig
-from app.models import Mall, Offer, Store, User, Category, Admin
+from app.models import ChatMessage, ChatSession, Mall, Offer, Store, User, Category, Admin
 from app.models.analytics import UserEvent, VisitorSession
 
 
@@ -98,6 +99,16 @@ def test_admin_authentication_and_security(client, user_headers, admin_headers):
     assert res.status_code == 400
 
 
+@patch('app.services.admin_ai.graph.genai.Client')
+def test_admin_ai_prefers_separate_gemini_key(mock_client, monkeypatch):
+    from app.services.admin_ai.graph import get_gemini_client
+
+    monkeypatch.setenv('GEMINI_API_KEY', 'customer-key')
+    monkeypatch.setenv('ADMIN_GEMINI_API_KEY', 'admin-key')
+    get_gemini_client()
+    mock_client.assert_called_once_with(api_key='admin-key')
+
+
 @patch('app.services.admin_ai.graph.get_gemini_client')
 def test_overview_question_and_tool_invocation(mock_get_client, client, admin_headers):
     # Mock Gemini client
@@ -152,6 +163,51 @@ def test_multi_tool_invocation(mock_get_client, client, admin_headers):
     assert "get_category_demand" in data['tools_used']
     assert data['confidence'] == "medium"
     assert len(data['evidence']) == 2
+
+
+@patch('app.services.admin_ai.graph.get_gemini_client')
+def test_admin_ai_can_analyze_persisted_customer_conversations(mock_get_client, app, client, admin_headers):
+    with app.app_context():
+        session = ChatSession(
+            session_id='admin-ai-chat-insight',
+            mall_id=app.test_mall_id,
+        )
+        db.session.add(session)
+        db.session.flush()
+        db.session.add(ChatMessage(
+            session_id=session.id,
+            role='user',
+            message='Where can I find running shoes?',
+            intent='navigation',
+            timestamp=datetime.now(),
+        ))
+        db.session.commit()
+
+    mock_client = MagicMock()
+    mock_get_client.return_value = mock_client
+    tool_call = MockFunctionCall(
+        name='get_chatbot_conversation_analytics',
+        args={'period': '30d'},
+    )
+    mock_client.models.generate_content.side_effect = [
+        MockGeminiResponse(text='', function_calls=[tool_call]),
+        MockGeminiResponse(text=(
+            'INSIGHT\nCustomers asked navigation questions.\n\n'
+            'EVIDENCE\n- One persisted customer question.\n\n'
+            'INTERPRETATION\nLimited sample.\n\n'
+            'RECOMMENDED ACTION\nCollect more data.\n\nCONFIDENCE\nLow'
+        )),
+    ]
+
+    response = client.post(
+        '/api/admin/ai/chat',
+        json={'message': 'What are customers asking the chatbot?'},
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert 'get_chatbot_conversation_analytics' in data['tools_used']
+    assert data['evidence'][0]['result']['summary']['user_queries'] == 1
 
 
 @patch('app.services.admin_ai.graph.get_gemini_client')

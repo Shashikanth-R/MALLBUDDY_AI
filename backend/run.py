@@ -184,20 +184,6 @@ def seed_db():
     
     db.session.commit()
     
-    # Create chatbot settings
-    settings_data = [
-        {"key": "rag_enabled", "value": "true", "description": "Enable RAG retrieval"},
-        {"key": "llm_fallback", "value": "true", "description": "Allow LLM fallback"},
-        {"key": "verbosity", "value": "normal", "description": "Response verbosity level"},
-        {"key": "guest_mode", "value": "true", "description": "Allow guest users"}
-    ]
-    
-    for setting_data in settings_data:
-        setting = ChatbotSettings(**setting_data)
-        db.session.add(setting)
-    
-    db.session.commit()
-    
     print("Database seeded successfully!")
     print(f"Admin email: {app.config['ADMIN_EMAIL']}")
     print(f"Admin password: {app.config['ADMIN_PASSWORD']}")

@@ -14,26 +14,32 @@ def get_stores():
     floors = request.args.get('floor')  # Can be comma-separated
     status = request.args.get('status')
     sort_by = request.args.get('sort', 'name')  # name, floor, category
-    page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 50, type=int)
-    
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = min(100, max(1, request.args.get('per_page', 50, type=int)))
+
     query = Store.query
-    
+
     # Apply filters
     if mall_id:
         query = query.filter_by(mall_id=mall_id)
-    
+
     if category_ids:
-        cat_list = [int(c.strip()) for c in category_ids.split(',')]
+        try:
+            cat_list = [int(c.strip()) for c in category_ids.split(',') if c.strip()]
+        except ValueError:
+            return jsonify({'error': 'Invalid category_id parameter; must be integer(s)'}), 400
+        if not cat_list:
+            return jsonify({'error': 'Invalid category_id parameter'}), 400
         query = query.filter(Store.category_id.in_(cat_list))
-    
+
     if floors:
-        floor_list = [f.strip() for f in floors.split(',')]
-        query = query.filter(Store.floor.in_(floor_list))
-    
+        floor_list = [f.strip() for f in floors.split(',') if f.strip()]
+        if floor_list:
+            query = query.filter(Store.floor.in_(floor_list))
+
     if status:
         query = query.filter_by(status=status)
-    
+
     # Apply sorting
     if sort_by == 'name':
         query = query.order_by(Store.name)
@@ -41,11 +47,13 @@ def get_stores():
         query = query.order_by(Store.floor, Store.unit)
     elif sort_by == 'category':
         query = query.join(Category).order_by(Category.name, Store.name)
-    
+    else:
+        return jsonify({'error': 'Invalid sort parameter; use name, floor, or category'}), 400
+
     # Pagination
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
     stores = pagination.items
-    
+
     return jsonify({
         'stores': [store.to_dict() for store in stores],
         'count': len(stores),
@@ -82,12 +90,13 @@ def search_stores():
     if not query_text:
         return jsonify({'error': 'Search query required'}), 400
     
-    # Build search query with fuzzy matching
-    search_pattern = f'%{query_text}%'
-    query = Store.query.filter(
+    # Build search query with fuzzy matching across store name, description, and category
+    search_pattern = f'%{query_text.strip()}%'
+    query = Store.query.outerjoin(Category).filter(
         or_(
             Store.name.ilike(search_pattern),
-            Store.description.ilike(search_pattern)
+            Store.description.ilike(search_pattern),
+            Category.name.ilike(search_pattern)
         )
     )
     

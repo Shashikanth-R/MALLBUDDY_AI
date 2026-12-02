@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 import app.services.analytics_service as service
+import app.services.chat_analytics_service as chat_analytics_service
 
 logger = logging.getLogger(__name__)
 
@@ -15,14 +16,14 @@ def parse_dates(period: str = '30d', start_date: str = None, end_date: str = Non
             end_date_dt = datetime.fromisoformat(end_date)
         except ValueError:
             logger.warning(f"Invalid date format passed to tool: {start_date}, {end_date}. Falling back to period.")
-
-    if period == 'today':
-        start_date_dt = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        end_date_dt = datetime.now()
-    elif period == '7d':
-        start_date_dt = end_date_dt - timedelta(days=7)
-    elif period == '30d':
-        start_date_dt = end_date_dt - timedelta(days=30)
+    else:
+        if period == 'today':
+            start_date_dt = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            end_date_dt = datetime.now()
+        elif period == '7d':
+            start_date_dt = end_date_dt - timedelta(days=7)
+        elif period == '30d':
+            start_date_dt = end_date_dt - timedelta(days=30)
 
     return start_date_dt, end_date_dt
 
@@ -89,6 +90,18 @@ def get_ai_query_analytics(period: str = '30d', start_date: str = None, end_date
         logger.error(f"Error in get_ai_query_analytics tool: {e}")
         return json.dumps({"error": str(e)})
 
+def get_chatbot_conversation_analytics(period: str = '30d', start_date: str = None, end_date: str = None, mall_id: int = None) -> str:
+    """Analyze persisted customer chatbot questions, broad topics, response fallback rates, and a data-gated 7-day baseline forecast."""
+    try:
+        s_date, e_date = parse_dates(period, start_date, end_date)
+        return json.dumps(
+            chat_analytics_service.get_conversation_analytics(s_date, e_date, mall_id=mall_id)
+        )
+    except Exception as e:
+        logger.error(f"Error in get_chatbot_conversation_analytics tool: {e}")
+        return json.dumps({"error": str(e)})
+
+
 def get_recommendation_analytics(period: str = '30d', start_date: str = None, end_date: str = None) -> str:
     """Aggregate views, clicks, and CTR for personalization and recommendation slots."""
     try:
@@ -116,6 +129,7 @@ TOOLS_MAP = {
     'get_offer_performance': get_offer_performance,
     'get_navigation_analytics': get_navigation_analytics,
     'get_ai_query_analytics': get_ai_query_analytics,
+    'get_chatbot_conversation_analytics': get_chatbot_conversation_analytics,
     'get_recommendation_analytics': get_recommendation_analytics,
     'get_demand_signals': get_demand_signals,
 }

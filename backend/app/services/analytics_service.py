@@ -2,7 +2,7 @@
 from datetime import datetime
 from sqlalchemy import func, desc
 from app import db
-from app.models import Category, Offer, Store, VisitorSession
+from app.models import Category, Event, Feedback, Offer, Store, User, VisitorSession
 from app.models.analytics import UserEvent
 
 
@@ -36,19 +36,61 @@ def get_overview(start_date, end_date):
     ).group_by(UserEvent.event_type).all()
 
     counts_dict = {et: cnt for et, cnt in event_counts}
+    store_searches = counts_dict.get('store_search', 0)
+    store_views = counts_dict.get('store_view', 0)
+    navigation_requests = counts_dict.get('navigation_request', 0)
+    offer_views = counts_dict.get('offer_view', 0)
+    offer_clicks = counts_dict.get('offer_click', 0)
+    ai_queries = counts_dict.get('ai_query', 0)
+    recommendation_views = counts_dict.get('recommendation_view', 0)
+    recommendation_clicks = counts_dict.get('recommendation_click', 0)
+
+    upcoming_events = Event.query.filter(
+        Event.is_active == True,
+        Event.event_date >= datetime.now()
+    ).count()
+    pending_feedback = Feedback.query.filter_by(status='open').count()
+
+    daily_rows = db.session.query(
+        func.date(VisitorSession.started_at).label('date'),
+        func.count(VisitorSession.id).label('count')
+    ).filter(
+        VisitorSession.started_at >= start_date,
+        VisitorSession.started_at <= end_date
+    ).group_by(func.date(VisitorSession.started_at)).order_by('date').all()
+    visitor_trend = [{'date': str(r.date), 'count': r.count} for r in daily_rows]
+
+    top_stores_raw = get_stores(start_date, end_date)
+    top_stores = [
+        {
+            'store_id': s['store_id'],
+            'store_name': s['store_name'],
+            'views': s['store_views'] or int(s['engagement_score']),
+            'engagement_score': s['engagement_score'],
+        }
+        for s in top_stores_raw[:10]
+        if s['engagement_score'] > 0 or s['store_views'] > 0
+    ]
 
     return {
         'total_sessions': total_sessions,
         'unique_visitors': unique_visitors,
+        'total_visitors': unique_visitors,
         'total_events': total_events,
-        'store_searches': counts_dict.get('store_search', 0),
-        'store_views': counts_dict.get('store_view', 0),
-        'navigation_requests': counts_dict.get('navigation_request', 0),
-        'offer_views': counts_dict.get('offer_view', 0),
-        'offer_clicks': counts_dict.get('offer_click', 0),
-        'ai_queries': counts_dict.get('ai_query', 0),
-        'recommendation_views': counts_dict.get('recommendation_view', 0),
-        'recommendation_clicks': counts_dict.get('recommendation_click', 0)
+        'store_searches': store_searches,
+        'store_views': store_views,
+        'store_engagements': store_views + store_searches,
+        'navigation_requests': navigation_requests,
+        'offer_views': offer_views,
+        'offer_clicks': offer_clicks,
+        'offer_interactions': offer_views + offer_clicks,
+        'ai_queries': ai_queries,
+        'recommendation_views': recommendation_views,
+        'recommendation_clicks': recommendation_clicks,
+        'upcoming_events': upcoming_events,
+        'pending_feedback': pending_feedback,
+        'visitor_trend': visitor_trend,
+        'top_stores': top_stores,
     }
 
 
@@ -546,3 +588,129 @@ def get_demand_signals(start_date, end_date):
         })
 
     return signals
+
+
+def get_dynamic_insights(start_date, end_date):
+    """Derive evidence-backed insights strictly from real database analytics."""
+    insights = []
+    overview = get_overview(start_date, end_date)
+    stores_perf = get_stores(start_date, end_date)
+    offers_perf = get_offers(start_date, end_date)
+    demand = get_demand_signals(start_date, end_date)
+
+    top_store = next((s for s in stores_perf if s['engagement_score'] > 0), None)
+    if top_store:
+        insights.append({
+            'id': 'live-store-leader',
+            'insight_type': 'Store Performance',
+            'title': f"{top_store['store_name']} leads mall store engagement",
+            'summary': (
+                f"{top_store['store_name']} ({top_store['category']}) recorded the highest "
+                f"weighted engagement score ({top_store['engagement_score']}) in this period."
+            ),
+            'recommendation': (
+                f"Feature {top_store['store_name']} or nearby {top_store['category']} stores "
+                "in concierge quick prompts to sustain footfall."
+            ),
+            'severity': 'low',
+            'evidence': (
+                f"Views: {top_store['store_views']}, Searches: {top_store['searches']}, "
+                f"Navigation requests: {top_store['navigation_requests']}, "
+                f"Offer interactions: {top_store['offer_interactions']}"
+            ),
+            'created_at': datetime.utcnow().isoformat(),
+        })
+
+    high_or_med = [d for d in demand if d['signal'] in ('high_demand', 'medium_demand')]
+    if high_or_med:
+        top_cat = high_or_med[0]
+        ev = top_cat['evidence']
+        insights.append({
+            'id': 'live-category-demand',
+            'insight_type': 'Category Demand',
+            'title': f"Elevated shopper interest in {top_cat['category']}",
+            'summary': (
+                f"The {top_cat['category']} category is showing {top_cat['signal'].replace('_', ' ')} "
+                f"across {ev['active_stores']} open store(s)."
+            ),
+            'recommendation': (
+                f"Review tenant mix and promotional visibility for {top_cat['category']} "
+                "based on observed search and view volume."
+            ),
+            'severity': 'medium' if top_cat['signal'] == 'medium_demand' else 'high',
+            'evidence': (
+                f"Searches: {ev['search_count']}, Unique visitors: {ev['unique_visitors']}, "
+                f"Store views: {ev['store_views']}, Open stores: {ev['active_stores']}"
+            ),
+            'created_at': datetime.utcnow().isoformat(),
+        })
+
+    active_offer = next((o for o in offers_perf if (o['views'] + o['clicks']) > 0), None)
+    if active_offer:
+        insights.append({
+            'id': 'live-offer-ctr',
+            'insight_type': 'Offer Engagement',
+            'title': f"Offer '{active_offer['title']}' CTR at {active_offer['ctr']}%",
+            'summary': (
+                f"For {active_offer['store_name']}, this offer recorded {active_offer['views']} view(s) "
+                f"and {active_offer['clicks']} click(s)."
+            ),
+            'recommendation': (
+                "Promote high-click offers on the homepage featured banner to increase redemptions."
+            ),
+            'severity': 'low',
+            'evidence': (
+                f"Views: {active_offer['views']}, Clicks: {active_offer['clicks']}, "
+                f"Unique visitors: {active_offer['unique_visitors']}"
+            ),
+            'created_at': datetime.utcnow().isoformat(),
+        })
+
+    if overview['total_events'] > 0 and overview['ai_queries'] > 0:
+        insights.append({
+            'id': 'live-concierge-usage',
+            'insight_type': 'Digital Concierge',
+            'title': f"{overview['ai_queries']} AI concierge queries recorded",
+            'summary': (
+                f"Visitors generated {overview['total_events']} tracked interactions across "
+                f"{overview['total_sessions']} session(s), with {overview['navigation_requests']} wayfinding request(s)."
+            ),
+            'recommendation': (
+                "Monitor Chatbot Intelligence intents and repeated terms to keep mall directory responses accurate."
+            ),
+            'severity': 'low',
+            'evidence': (
+                f"AI queries: {overview['ai_queries']}, Navigation requests: {overview['navigation_requests']}, "
+                f"Total sessions: {overview['total_sessions']}"
+            ),
+            'created_at': datetime.utcnow().isoformat(),
+        })
+
+    return insights
+
+
+def get_dynamic_segments():
+    """Derive deterministic visitor/customer segments from real session and event records."""
+    guest_sessions = VisitorSession.query.filter(VisitorSession.is_guest == True).count()
+    registered_sessions = VisitorSession.query.filter(VisitorSession.is_guest == False).count()
+    nav_sessions = db.session.query(func.count(func.distinct(UserEvent.session_id))).filter(
+        UserEvent.event_type.in_(['navigation_request', 'navigation_complete']),
+        UserEvent.is_synthetic == False,
+    ).scalar() or 0
+    offer_sessions = db.session.query(func.count(func.distinct(UserEvent.session_id))).filter(
+        UserEvent.event_type.in_(['offer_view', 'offer_click']),
+        UserEvent.is_synthetic == False,
+    ).scalar() or 0
+    ai_sessions = db.session.query(func.count(func.distinct(UserEvent.session_id))).filter(
+        UserEvent.event_type == 'ai_query',
+        UserEvent.is_synthetic == False,
+    ).scalar() or 0
+
+    segments = [
+        {'segment_name': 'Guest Browsers', 'count': guest_sessions},
+        {'segment_name': 'Registered Shoppers', 'count': registered_sessions},
+        {'segment_name': 'Wayfinding Navigators', 'count': nav_sessions},
+        {'segment_name': 'Offer Seekers', 'count': offer_sessions},
+        {'segment_name': 'AI Concierge Users', 'count': ai_sessions},
+    ]
+    return [seg for seg in segments if seg['count'] > 0]
