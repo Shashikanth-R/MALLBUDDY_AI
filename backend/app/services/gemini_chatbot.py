@@ -228,7 +228,7 @@ Important Guidelines:
             # Check if client is initialized
             if not self.client:
                 print("⚠️ Gemini client not initialized, using fallback")
-                return self._fallback_response(user_message)
+                return self._fallback_response(user_message, db_context)
 
             # Generate response using Gemini with candidate fallback
             candidate_models = [self.model_name, 'gemini-2.5-flash', 'models/gemini-flash-latest']
@@ -277,12 +277,79 @@ Important Guidelines:
         
         except Exception as e:
             print(f"❌ Gemini API Error: {e}")
-            return self._fallback_response(user_message)
+            return self._fallback_response(user_message, db_context)
     
-    def _fallback_response(self, user_message: str) -> Dict:
-        """Fallback response when Gemini API fails"""
+    def _fallback_response(self, user_message: str, db_context: Optional[Dict] = None) -> Dict:
+        """Return a useful database-grounded response when Gemini is unavailable."""
+        db_context = db_context or {}
+        message_lower = user_message.lower()
+
+        if any(word in message_lower for word in ('offer', 'deal', 'discount', 'sale')):
+            offers = db_context.get('offers', [])
+            if offers:
+                lines = ["Hey there! Here are today's current offers:"]
+                for offer in offers[:8]:
+                    title = offer.get('title', 'Special Offer')
+                    store_name = offer.get('store_name')
+                    description = offer.get('description')
+                    line = f"- {store_name} - {title}" if store_name else f"- {title}"
+                    if description:
+                        line += f": {description}"
+                    lines.append(line)
+                return {
+                    'response': "\n\n".join(lines),
+                    'suggestions': ["Where is this store?", "Show me more offers", "What events are happening?"],
+                    'intent': 'offers',
+                    'success': False,
+                }
+
+        if any(word in message_lower for word in ('event', 'happening', 'activity')):
+            events = db_context.get('events', [])
+            if events:
+                lines = ["Here are the upcoming events:"]
+                for event in events[:8]:
+                    name = event.get('name', 'Event')
+                    location = event.get('location')
+                    line = f"- {name}"
+                    if location:
+                        line += f" - {location}"
+                    lines.append(line)
+                return {
+                    'response': "\n\n".join(lines),
+                    'suggestions': ["Tell me more", "Show me stores", "Current offers"],
+                    'intent': 'events',
+                    'success': False,
+                }
+
+        if any(word in message_lower for word in ('where', 'location', 'find', 'store')):
+            stores = db_context.get('stores', [])
+            if stores:
+                matched_store = next(
+                    (store for store in stores if store.get('name', '').lower() in message_lower),
+                    None,
+                )
+                if matched_store:
+                    response = (
+                        f"{matched_store.get('name')} is on Floor {matched_store.get('floor', 'N/A')}, "
+                        f"Unit {matched_store.get('unit', 'N/A')}."
+                    )
+                else:
+                    lines = ["Here are some stores you can visit:"]
+                    for store in stores[:10]:
+                        lines.append(
+                            f"- {store.get('name', 'Store')} - Floor {store.get('floor', 'N/A')}, "
+                            f"Unit {store.get('unit', 'N/A')}"
+                        )
+                    response = "\n\n".join(lines)
+                return {
+                    'response': response,
+                    'suggestions': ["What are their timings?", "Show me current offers", "How do I get there?"],
+                    'intent': 'stores',
+                    'success': False,
+                }
+
         return {
-            'response': "I'm having a bit of trouble right now, but I'm here to help! 😊 Could you please rephrase your question?",
+            'response': "MallBuddy is still available with current mall information. Ask me for stores, offers, events, or facilities.",
             'suggestions': [
                 "Find a store",
                 "Show me offers",
